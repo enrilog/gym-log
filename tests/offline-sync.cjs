@@ -147,6 +147,21 @@ async function testSync() {
   assert.equal(post([{ type: 'workout', payload: updated, id: 'operation-workout-2' }]).ok, true);
   assert.equal(get().workouts[0].exercises[0].weight, 22);
   assert.equal(get().workouts[0].exercises.length, 1);
+
+  run(`navigator.onLine = false;
+    const firstRound = [[5], [30], [30], [12, 10], [20], [25]];
+    enqueue({ type: 'workout', payload: coreWorkout(day, [firstRound, firstRound, firstRound], '1:30 min', '') });`);
+  assert.equal(run('pendingOperations().length'), 1);
+  run('navigator.onLine = true');
+  await run('syncWithSheets()');
+  assert.equal(run('pendingOperations().length'), 0);
+  const synced = get().workouts;
+  assert.equal(synced.find(session => session.split === 'Superior').exercises[0].weight, 22);
+  const core = synced.find(session => session.split === 'Core');
+  assert.equal(core.exercises.length, 6);
+  assert.equal(core.exercises[0].unit, 's');
+  assert.equal(core.exercises[0].reps.replace(/^'/, ''), '3 × 5 s, 3 × 5 s, 3 × 5 s');
+  assert.equal(core.exercises[3].reps.replace(/^'/, ''), '12 s izq. / 10 s der., 12 s izq. / 10 s der., 12 s izq. / 10 s der.');
 }
 
 async function testWorker() {

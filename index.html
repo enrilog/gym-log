@@ -31,6 +31,7 @@
     .seg {display:grid;grid-template-columns:1fr 1fr;gap:3px;background:#eeeef0;padding:4px;border-radius:12px;margin-bottom:22px;}
     .seg button {border:0;background:transparent;min-height:42px;border-radius:9px;color:var(--muted);font-size:14px;font-weight:600;}
     .seg button.active {background:#fff;color:var(--text);box-shadow:0 2px 5px #00000012;}
+    .training-splits {grid-template-columns:repeat(3,minmax(0,1fr));}
     .btn {display:inline-flex;align-items:center;justify-content:center;width:100%;min-height:50px;padding:13px 18px;border:0;border-radius:13px;background:var(--accent);color:white;font-size:15px;font-weight:600;text-decoration:none;}
     .btn-sec {background:#eaf3ff;color:#0065ca;} .btn-ghost {background:transparent;color:var(--accent-solid);border:1px solid var(--border);}
     .btn:active,.chip:active {opacity:.75;} .actions {display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px;}
@@ -57,6 +58,17 @@
     .meal-option h3 {font-size:15px;line-height:1.35;}
     .meal-option p {margin-top:4px;font-size:13px;color:var(--muted);}
     .meal-option .btn {width:auto;min-height:44px;padding:7px 11px;flex-shrink:0;}
+    .workout-actions {display:grid;gap:8px;margin-top:10px;}
+    .workout-actions[hidden] {display:none;}
+    .core-moves {list-style:none;padding:0;margin:12px 0;}
+    .core-moves li {display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,auto);align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border);}
+    .core-times {display:flex;gap:8px;}
+    .core-times label {margin:0;}
+    .core-times input {width:72px;}
+    .core-record {margin-top:12px;}
+    .projection-add {display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;margin-top:8px;}
+    .projection-list {list-style:none;padding:0;margin:8px 0;}
+    .projection-list li {display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;}
     .meal-note {margin:8px 0 0;}
     .meal-toolbar {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin-bottom:12px;}
     .meal-toolbar .seg {flex:1 1 190px;margin-bottom:0;}
@@ -185,7 +197,7 @@
         <div class="nutrition-metrics" id="todayMacros"></div>
         <div class="actions"><button class="btn" onclick="openTodayFood()">Registrar comida</button><button class="btn btn-sec" onclick="goTab('nut')">Ver comidas</button></div>
       </div>
-      <div class="card"><div class="eyebrow">Tu entrenamiento</div><div class="training-preview"><div class="preview-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 5v14M3 8v8M18 5v14M21 8v8M6 12h12"/></svg></div><div><h2 id="todayWorkoutTitle">Tú eliges la rutina</h2><p class="sub" id="todayWorkoutNote">Superior o inferior, cuando estés listo.</p></div></div><button type="button" class="btn btn-sec" id="todayWorkoutAction" onclick="continueWorkout()">Ir a entrenar</button>
+      <div class="card"><div class="eyebrow">Tu entrenamiento</div><div class="training-preview"><div class="preview-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 5v14M3 8v8M18 5v14M21 8v8M6 12h12"/></svg></div><div><h2 id="todayWorkoutTitle">Tú eliges la rutina</h2><p class="sub" id="todayWorkoutNote">Tren superior, tren inferior o core en casa.</p></div></div><button type="button" class="btn btn-sec" id="todayWorkoutAction" onclick="continueWorkout()">Ir a entrenar</button>
         <button type="button" class="btn btn-ghost training-calendar-link" onclick="showTrainingCalendar()">Ver calendario semanal</button></div>
       <div class="card"><div class="eyebrow">Tu objetivo</div><div class="hero-number" style="font-size:36px;"><span id="todayWeight">65.0</span> <small>kg</small></div><p class="sub">Camino a 75 kg. Paso a paso.</p><button class="btn btn-ghost" style="margin-top:16px;" onclick="goTab('prog')">Ver mi progreso</button></div>
     </div>
@@ -206,24 +218,46 @@
         </div>
         <button type="button" class="btn btn-sec" id="mealRefresh" onclick="refreshMealSuggestions()" aria-controls="mealOptions">Refrescar opciones</button>
       </div>
-      <p class="meal-gap" id="mealGap"></p>
+      <details class="nutrition-reference" id="projectionPanel">
+        <summary>Proyectar una comida</summary>
+        <p class="sub">Prueba porciones del catálogo para ver cuánto aportarían a las metas de hoy.</p>
+        <form id="projectionForm" onsubmit="addProjectedFood(event)">
+          <label for="projectionSearch">Buscar alimento</label>
+          <input type="search" id="projectionSearch" placeholder="Ej. tortillas" oninput="renderProjectionMatches()" />
+          <label for="projectionFood">Alimento</label>
+          <select id="projectionFood" onchange="configureProjectionAmount()"></select>
+          <div class="projection-add">
+            <div><label for="projectionAmount" id="projectionUnit">Cantidad</label>
+              <input type="number" id="projectionAmount" min="1" step="1" required /></div>
+            <button type="submit" class="btn btn-sec" id="projectionAdd">Añadir a proyección</button>
+          </div>
+        </form>
+        <ul class="projection-list" id="projectionItems"></ul>
+        <p class="sub" id="projectionTotals" aria-live="polite"></p>
+      </details>
+      <p class="meal-gap" id="mealGap" aria-live="polite"></p>
       <div id="mealOptions"></div>
       <p class="sub meal-note" id="mealNote"></p>
+      <details class="nutrition-reference">
+        <summary>Comidas sencillas por nutrimento</summary>
+        <div id="simpleMealOptions"></div>
+      </details>
     </div>
   </section>
   <!-- VISTA 1: ENTRENO -->
   <section id="v-gym" class="view"><div class="page-heading"><div class="eyebrow">Un ejercicio a la vez</div><h1>Entrena a tu ritmo.</h1><p class="sub">Abre un ejercicio, registra tus series y sigue adelante.</p></div>
     <div class="card">
-      <div class="seg">
+      <div class="seg training-splits" role="group" aria-label="Tipo de entrenamiento">
         <button type="button" id="bSup" class="active" onclick="changeSplit('Superior')">Tren Superior</button>
         <button type="button" id="bInf" onclick="changeSplit('Inferior')">Tren Inferior</button>
+        <button type="button" id="bCore" onclick="changeSplit('Core')">Core en casa</button>
       </div>
       <div class="row3 session-options" style="margin-bottom:16px;">
         <div>
           <label>Fecha</label>
           <input type="date" id="gDate" aria-label="Fecha del entrenamiento" onchange="renderExList()" />
         </div>
-        <div>
+        <div id="gymRirField">
           <label>RIR de Sesión</label>
           <select id="gRir" aria-label="RIR de sesión" onchange="syncSessionRirRest()"></select>
         </div>
@@ -236,7 +270,7 @@
         <label>Contexto / Notas Generales</label>
         <select id="gNotes" aria-label="Contexto de sesión"><option value="">Sin notas</option><option>Buena energía</option><option>Energía baja</option><option>Sesión ligera</option><option>Molestia: cuidar carga</option></select>
       </div>
-      <label class="rest-preference" for="restTimerEnabled"><input type="checkbox" id="restTimerEnabled" onchange="setRestTimerEnabled(this.checked)" /> Iniciar descanso al registrar cada serie</label>
+      <label class="rest-preference" for="restTimerEnabled"><input type="checkbox" id="restTimerEnabled" onchange="setRestTimerEnabled(this.checked)" /> <span id="restPreferenceText">Iniciar descanso al registrar cada serie</span></label>
     </div>
     <div class="rest-timer" id="restTimer" hidden>
       <div><span class="sub" id="restTimerExercise"></span><br /><output id="restTimerClock" aria-label="Tiempo restante de descanso" aria-live="off"></output><span class="sub" id="restTimerStatus" role="status"></span></div>
@@ -244,7 +278,8 @@
     </div>
     <p class="sub workout-progress" id="workoutProgress" role="status" aria-live="polite"></p>
     <div id="exList" onchange="handleWorkoutChange(event)"></div>
-    <div style="display:flex; flex-direction:column; gap:8px; margin-top:10px;">
+    <div id="coreSession" hidden></div>
+    <div id="gymWorkoutActions" class="workout-actions">
       <label for="extraExercise">Ejercicio adicional</label>
       <select id="extraExercise"></select>
       <button type="button" class="btn btn-ghost" onclick="addExtraEx()">+ Añadir ejercicio</button>
@@ -918,6 +953,9 @@ function portionFood(raw) {
   for (const field of ['cal','prot','carb','fat']) item[field] = +(Number(raw[field] || 0) * multiplier).toFixed(2);
   return item;
 }
+const FOOD_QUANTITY_LABELS = { grams: "Peso de tu porción (g)", milliliters: "Volumen de tu porción (ml)",
+  spoons: "Cucharadas soperas", pieces: "Cantidad de piezas", units: "Cantidad de unidades" };
+
 function configureFoodQuantity(reset = false) {
   const food = foods[document.getElementById('fSel').value];
   const selector = document.getElementById('fQty');
@@ -930,10 +968,7 @@ function configureFoodQuantity(reset = false) {
     selector.dataset.mode = mode;
     selector.dataset.food = selection;
   }
-  const labels = { grams: "Peso de tu porción (g)", milliliters: "Volumen de tu porción (ml)",
-    spoons: "Cucharadas soperas", pieces: "Cantidad de piezas", units: "Cantidad de unidades",
-    packages: "Cantidad de envases", portions: "Cantidad de porciones" };
-  document.getElementById("fQtyLabel").textContent = labels[mode];
+  document.getElementById("fQtyLabel").textContent = FOOD_QUANTITY_LABELS[mode];
 }
 function foodMultiplier(food) {
   const amount = Number(document.getElementById('fQty').value);
@@ -1007,6 +1042,8 @@ const FOOD_SOURCES = {
   cocaZero: { label: "Coca-Cola México · Sin Azúcar", url: "https://www.coca-cola.com/mx/es/brands/coca-cola/productos/coca-cola-sin-azucar" },
   fantaMx: { label: "Coca-Cola México · Fanta Naranja", url: "https://www.coca-cola.com/mx/es/brands/fanta/productos" },
   usda: { label: "USDA FoodData Central", url: "https://fdc.nal.usda.gov/download-datasets/" },
+  usdaBeef: { label: "USDA SR28 · cortes de res", url: "https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg13.pdf" },
+  tbcaPicanha: { label: "TBCA · picaña a la parrilla", url: "https://www.tbca.net.br/base-dados-en/int_food_composition_2_edit.php?cod_produto=BRC0047F" },
   usdaNuts: { label: "USDA SR28 · nueces y semillas", url: "https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg12.pdf" },
   usdaPeanuts: { label: "USDA SR28 · cacahuates", url: "https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg16.pdf#page=578" },
   fndds: { label: "USDA FNDDS 2021–2023", url: "https://www.ars.usda.gov/northeast-area/beltsville-md-bhnrc/beltsville-human-nutrition-research-center/food-surveys-research-group/docs/fndds-download-databases" },
@@ -1132,6 +1169,17 @@ const EXPANDED_FOODS = [
 })));
 
 EXPANDED_FOODS.push(
+  ...[
+    ["Bola de res a la parrilla", 188, 26.88, 8.13, "bistec bola knuckle sirloin tip", "usdaBeef"], // SR28 23046
+    ["Rib eye de res a la parrilla", 291, 23.69, 21.81, "ribeye rib-eye ojo de bife", "usdaBeef"], // SR28 23197
+    ["Aguja de res a la parrilla", 277, 24.98, 19.64, "aguja norteña chuck eye", "usdaBeef"], // SR28 23140
+    ["Picaña de res a la parrilla con grasa", 281, 26.3, 19.5, "picanha picaña tapa de sirloin rump cap", "tbcaPicanha"],
+    ["Sirloin de res asado", 212, 29.33, 9.67, "top sirloin solomillo alto res", "usdaBeef"] // SR28 13451
+  ].map(([name, cal, prot, fat, searchTerms, source]) => ({
+    cat: "Carnes, pescados y alternativas", name: name + " (100 g)", cal, prot, carb: 0, fat, searchTerms, source,
+    quantityMode: "grams", estimatedPreparation: true,
+    note: "Pesa la parte cocida que comes. Referencia sin aceite ni salsas añadidos."
+  })),
   { cat: "Guisados y Proteínas", name: "Espinazo de cerdo cocido (100 g)", cal: 182, prot: 25.9, carb: 0, fat: 8,
     quantityMode: "grams", source: "porkNeck", searchTerms: "espinazo puerco",
     note: "Pesa solo la carne que comes, sin hueso ni caldo. Referencia aproximada de carne cocida de huesos del cuello de cerdo." },
@@ -1567,9 +1615,11 @@ function warmupTxt(w, u) {
 function changeSplit(s) {
   saveWorkoutDraft();
   activeDraftKey = "";
+  if (curSplit === "Core" && s !== "Core") document.getElementById("gNotes").value = "";
   curSplit = s;
   document.getElementById("bSup").classList.toggle("active", s === "Superior");
   document.getElementById("bInf").classList.toggle("active", s === "Inferior");
+  document.getElementById("bCore").classList.toggle("active", s === "Core");
   document.getElementById("gRest").value = s === "Superior" ? "2:00 min" : "1:30 min";
   renderExList();
 }
@@ -1587,6 +1637,10 @@ function syncSessionRirRest() {
 
 function saveWorkoutDraft(markActivity = false) {
   if (!activeDraftKey) return;
+  if (curSplit === "Core") {
+    if (coreDraft || (markActivity && document.getElementById("coreRound"))) saveCoreDraft(markActivity);
+    return;
+  }
   const exercises = [...document.querySelectorAll("#exList .ex-card")].map(card => ({
     name: card.dataset.name,
     unit: card.dataset.unit,
@@ -1611,9 +1665,13 @@ function saveWorkoutDraft(markActivity = false) {
 function resumeCandidate(today = localToday()) {
   const drafts = [];
   for (const key of storageKeys()) {
-    const match = key.match(/^gym_draft_v1_(\d{4}-\d{2}-\d{2})_(Superior|Inferior)$/);
+    const match = key.match(/^gym_draft_v1_(\d{4}-\d{2}-\d{2})_(Superior|Inferior|Core)$/);
     if (!match || !normalizeDate(match[1]) || match[1] > today) continue;
     const draft = JSON.parse(localStorage.getItem(key) || "null");
+    if (match[2] === "Core" && draft?.updatedAt && Array.isArray(draft.rounds)) {
+      drafts.push({ date: match[1], split: match[2], series: draft.rounds.length, updatedAt: draft.updatedAt });
+      continue;
+    }
     if (!Array.isArray(draft?.exercises)) continue;
     const series = draft.exercises.reduce((total, exercise) => total + (exercise.reps || []).filter(rep => rep !== "").length, 0);
     const warmup = draft.exercises.some(exercise => Boolean(exercise.values?.["i-warm-rep"]));
@@ -1704,10 +1762,14 @@ function setRestTimerEnabled(enabled) {
 }
 
 function startRestTimer(card, series) {
+  beginRestTimer(card.dataset.name, series, card.querySelector(".i-rest").value);
+}
+
+function beginRestTimer(name, series, duration) {
   if (!document.getElementById("restTimerEnabled").checked) return;
-  const seconds = restSeconds(card.querySelector(".i-rest").value);
+  const seconds = restSeconds(duration);
   if (!seconds) return;
-  restTimer = { name: card.dataset.name, series, deadline: Date.now() + seconds * 1000 };
+  restTimer = { name, series, deadline: Date.now() + seconds * 1000 };
   localStorage.setItem(REST_TIMER_KEY, JSON.stringify(restTimer));
   document.getElementById("restTimerStatus").textContent = "Descanso iniciado.";
   showRestTimer();
@@ -1790,6 +1852,20 @@ function renderExList() {
   box.innerHTML = "";
   activeDraftKey = `gym_draft_v1_${document.getElementById("gDate").value}_${curSplit}`;
   const draft = JSON.parse(localStorage.getItem(activeDraftKey) || "null");
+  const isCore = curSplit === "Core";
+  box.hidden = isCore;
+  document.getElementById("coreSession").hidden = !isCore;
+  document.getElementById("gymWorkoutActions").hidden = isCore;
+  document.getElementById("gymRirField").hidden = isCore;
+  document.getElementById("restPreferenceText").textContent = isCore
+    ? "Iniciar descanso entre vueltas" : "Iniciar descanso al registrar cada serie";
+  if (isCore) {
+    coreDraft = draft;
+    document.getElementById("gRest").value = draft?.rest || "1:30 min";
+    document.getElementById("gNotes").value = draft?.notes || "";
+    return renderCoreSession();
+  }
+  coreDraft = null;
   document.getElementById("extraExercise").innerHTML = optionsHTML(TEMPLATES[curSplit].map(t => t[0]), "");
   if (draft) {
     document.getElementById("gRir").value = draft.rir;
@@ -1833,6 +1909,119 @@ function renderExList() {
     if (box.firstElementChild) box.firstElementChild.open = true;
   }
   sortExerciseCards();
+}
+
+const CORE_ROUNDS = 3;
+const CORE_MOVES = [
+  { name: "Superman a mano cambiada", times: [5], label: "s por repetición", repeats: 3 },
+  { name: "Plancha con manos", times: [30], label: "segundos" },
+  { name: "Plancha con codos", times: [30], label: "segundos" },
+  { name: "Plancha inclinada", times: [12, 10], sides: ["Izq. (s)", "Der. (s)"] },
+  { name: "Puente de isquios", times: [""], label: "segundos" },
+  { name: "Puente de glúteos", times: [""], label: "segundos" }
+];
+let coreDraft = null;
+
+function renderCoreSession() {
+  const date = document.getElementById("gDate").value;
+  const saved = workouts.find(session => session.split === "Core" && session.date === date);
+  const rounds = coreDraft?.rounds || [];
+  const box = document.getElementById("coreSession");
+  document.getElementById("workoutProgress").textContent = saved && !coreDraft
+    ? "Sesión de core guardada" : `${rounds.length} de ${CORE_ROUNDS} series completadas`;
+  if (saved && !coreDraft) {
+    box.innerHTML = `<div class="card"><h2 class="sec-t">Core en casa</h2><ol class="core-moves">
+      ${CORE_MOVES.map(move => {
+        const record = saved.exercises.find(exercise => exercise.name === move.name);
+        return record ? `<li><strong>${move.name}</strong><span>${escapeOption(record.reps)}</span></li>` : "";
+      }).join("")}</ol></div>`;
+    return;
+  }
+  const fields = rounds.length < CORE_ROUNDS ? `<form id="coreRound" onsubmit="completeCoreRound(event)">
+    <h3 class="sec-t">Serie ${rounds.length + 1} de ${CORE_ROUNDS}</h3>
+    <ol class="core-moves">${CORE_MOVES.map((move, index) => `<li>
+      <div><strong>${move.name}</strong>${move.repeats ? `<p class="sub">${move.repeats} repeticiones</p>` : ""}</div>
+      <div class="core-times">${move.times.map((time, field) => `<label>${move.sides?.[field] || move.label}
+        <input type="number" min="1" step="1" required inputmode="numeric"
+          aria-label="${move.name}, ${move.sides?.[field] || move.label}"
+          data-core-move="${index}" value="${escapeOption(coreDraft?.times?.[index]?.[field] ?? time)}"
+          oninput="saveWorkoutDraft(true)" /></label>`).join("")}</div></li>`).join("")}</ol>
+    <button type="submit" class="btn">Completar serie ${rounds.length + 1}</button></form>`
+    : '<button type="button" class="btn" onclick="saveCoreWorkout()">Guardar sesión de core</button>';
+  box.innerHTML = `<div class="card"><h2 class="sec-t">Circuito en casa</h2>
+    <p class="sub">Haz los seis ejercicios en orden. Cada vuelta cuenta como una serie. Descansa entre vueltas.</p>
+    <div class="core-record">${fields}</div></div>`;
+}
+
+function coreTimes() {
+  const times = CORE_MOVES.map(() => []);
+  document.querySelectorAll("#coreSession [data-core-move]").forEach(input => {
+    times[Number(input.dataset.coreMove)].push(input.value);
+  });
+  return times;
+}
+
+function saveCoreDraft(markActivity, rounds = coreDraft?.rounds || [], times = coreTimes()) {
+  const draft = { rounds, times, updatedAt: markActivity ? Date.now() : coreDraft?.updatedAt,
+    rest: document.getElementById("gRest").value, notes: document.getElementById("gNotes").value };
+  try {
+    localStorage.setItem(activeDraftKey, JSON.stringify(draft));
+  } catch {
+    if (markActivity) toast("No se pudo guardar el borrador de core");
+    return false;
+  }
+  coreDraft = draft;
+  if (markActivity) renderTodayWorkout();
+  return true;
+}
+
+function validCoreRound(times) {
+  return times.length === CORE_MOVES.length && CORE_MOVES.every((move, index) =>
+    times[index]?.length === move.times.length && times[index].every(time =>
+      Number.isSafeInteger(Number(time)) && Number(time) > 0));
+}
+
+function completeCoreRound(event) {
+  event.preventDefault();
+  const times = coreTimes();
+  const rounds = coreDraft?.rounds || [];
+  if (rounds.length >= CORE_ROUNDS || !validCoreRound(times)) return toast("Ingresa los segundos de todos los ejercicios");
+  const updated = [...rounds, times];
+  if (!saveCoreDraft(true, updated, [])) return;
+  if (updated.length < CORE_ROUNDS) beginRestTimer("Core en casa", updated.length, coreDraft.rest);
+  else stopRestTimer();
+  renderCoreSession();
+  document.querySelector("#coreSession input, #coreSession button")?.focus({ preventScroll: true });
+}
+
+function coreWorkout(date, rounds, rest, notes) {
+  return {
+    date, split: "Core", sessionNotes: [`Descanso ${rest}`, notes].filter(Boolean).join(" · "),
+    exercises: CORE_MOVES.map((move, index) => ({
+      name: move.name, weight: 0, unit: "s", status: "☑️",
+      reps: rounds.map(round => {
+        const [first, second] = round[index].map(Number);
+        if (move.sides) return `${first} s izq. / ${second} s der.`;
+        return move.repeats ? `${move.repeats} × ${first} s` : `${first} s`;
+      }).join(", "),
+      notes: `[Posición: ${index + 1}]`
+    }))
+  };
+}
+
+function saveCoreWorkout() {
+  const date = normalizeDate(document.getElementById("gDate").value);
+  if (!date) return toast("Selecciona la fecha del entrenamiento");
+  const rounds = coreDraft?.rounds;
+  if (rounds?.length !== CORE_ROUNDS || !rounds.every(validCoreRound)) return toast("Completa las tres series");
+  if (!enqueue({ type: "workout", payload: coreWorkout(date, rounds, coreDraft.rest, coreDraft.notes) })) return;
+  localStorage.removeItem(activeDraftKey);
+  coreDraft = null;
+  activeDraftKey = "";
+  renderExList();
+  renderProgressAndRanks();
+  renderTodayWorkout();
+  toast("Sesión de core guardada en este dispositivo");
 }
 
 const RIR_OPTIONS = Array.from({ length: 6 }, (_, i) => `RIR ${i}`);
@@ -3189,6 +3378,141 @@ function mealGaps(totals) {
   ]));
 }
 
+const SIMPLE_MEALS = [
+  ["Proteína", "Atún en agua", [["Atún claro en agua drenado", 120]]],
+  ["Proteína", "Pechuga a la plancha", [["Pechuga de pollo a la plancha", 150]]],
+  ["Calorías", "Licuado de plátano, leche y avena con mantequilla de maní", [
+    ["Licuado de plátano con leche y avena", 1], ["Mantequilla de maní natural", 1]
+  ]],
+  ["Carbohidratos", "Arroz cocido con frijoles de la olla", [
+    ["Arroz blanco cocido sin aceite", 180], ["Frijoles de la olla", 100]
+  ]],
+  ["Grasas", "Aguacate con almendras", [["Aguacate por peso", 100], ["Almendras naturales", 25]]]
+];
+let projectedFoods = [];
+let projectionDate = "";
+let projectionCatalog;
+
+function projectionMatches(catalog, query) {
+  const search = foodSearchText(query).trim();
+  if (!search) return [];
+  const key = foodKey(search);
+  const tokens = search.split(/\s+/);
+  return catalog.map((food, index) => ({ food, index })).filter(({ food }) =>
+    foodKey(food.name) === key || tokens.every(token =>
+      foodSearchText([food.name, food.cat, food.searchTerms || ""].join(" ")).includes(token))
+  ).sort((a, b) => Number(foodKey(b.food.name) === key) - Number(foodKey(a.food.name) === key)
+    || a.food.name.localeCompare(b.food.name, "es-MX"));
+}
+
+function renderProjectionMatches() {
+  const select = document.getElementById("projectionFood");
+  const query = document.getElementById("projectionSearch").value;
+  const matches = projectionMatches(foods, query);
+  select.replaceChildren(...matches.map(({ food, index }) => new Option(food.name, index)));
+  if (!matches.length) select.add(new Option(query.trim() ? "Sin coincidencias" : "Busca un alimento", ""));
+  configureProjectionAmount();
+}
+
+function configureProjectionAmount() {
+  const food = foods[document.getElementById("projectionFood").value];
+  const amount = document.getElementById("projectionAmount");
+  const mode = food?.quantityMode || "units";
+  document.getElementById("projectionUnit").textContent = FOOD_QUANTITY_LABELS[mode];
+  document.getElementById("projectionAdd").disabled = amount.disabled = !food;
+  amount.max = food && catalogPortionFactor(food) === 100 ? 2000 : 30;
+  amount.value = food ? usualPortion(food) ?? food.defaultAmount ?? (catalogPortionFactor(food) === 100 ? 100 : 1) : "";
+}
+
+function projectedPortion(food, amount) {
+  const qty = amount / catalogPortionFactor(food);
+  return { name: food.name, qty, ...foodNutritionForPortion(food, qty) };
+}
+
+function projectedMeal(totals, portions) {
+  const added = nutritionTotals(portions);
+  const combined = Object.fromEntries(Object.keys(NUTRITION_GOALS).map(key => [key, totals[key] + added[key]]));
+  return { added, combined };
+}
+
+function addProjectedFood(event) {
+  event.preventDefault();
+  const food = foods[document.getElementById("projectionFood").value];
+  const input = document.getElementById("projectionAmount");
+  if (!food || !input.checkValidity()) return;
+  resetProjectionDate(localToday());
+  projectedFoods.push(projectedPortion(food, input.valueAsNumber));
+  renderToday();
+}
+
+function removeProjectedFood(index) {
+  projectedFoods.splice(index, 1);
+  renderToday();
+  document.getElementById("projectionSearch").focus({ preventScroll: true });
+}
+
+function simpleMealPortions(ingredients) {
+  return ingredients.map(([name, amount]) => {
+    const food = foods.find(item => foodKey(item.name) === foodKey(name));
+    return food && projectedPortion(food, amount);
+  }).filter(Boolean);
+}
+
+function projectSimpleMeal(index) {
+  resetProjectionDate(localToday());
+  projectedFoods.push(...simpleMealPortions(SIMPLE_MEALS[index][2]));
+  document.getElementById("projectionPanel").open = true;
+  renderToday();
+  document.getElementById("projectionPanel").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function nutritionAmountsHTML(nutrients) {
+  return Object.entries(NUTRITION_GOALS).map(([key, goal]) =>
+    `${formatNutrition(nutrients[key])} ${goal.unit}${key === "cal" ? "" : " de " + goal.label.toLowerCase()}`
+  ).join(" · ");
+}
+
+function resetProjectionDate(today) {
+  if (projectionDate !== today) {
+    projectedFoods = [];
+    projectionDate = today;
+  }
+}
+
+function renderProjection(today, totals) {
+  resetProjectionDate(today);
+  if (projectionCatalog !== foods) {
+    projectionCatalog = foods;
+    renderProjectionMatches();
+    document.getElementById("simpleMealOptions").innerHTML = SIMPLE_MEALS.map(([label, title, ingredients], index) => {
+      const portions = simpleMealPortions(ingredients);
+      if (portions.length !== ingredients.length) return "";
+      return `<article class="meal-option"><div><p>${label}</p><h3>${title}</h3>
+        <p>${portions.map(portion => `${escapeOption(portion.name)} · ${foodQuantityText(portion)}`).join("<br>")}</p>
+        <p>${nutritionAmountsHTML(nutritionTotals(portions))}</p></div>
+        <button type="button" class="btn btn-sec" onclick="projectSimpleMeal(${index})" aria-label="Probar ${title} en la proyección">Probar</button></article>`;
+    }).join("");
+  }
+  const { added, combined } = projectedMeal(totals, projectedFoods);
+  const list = document.getElementById("projectionItems");
+  const markup = projectedFoods.map((portion, index) =>
+    `<li><span>${escapeOption(portion.name)} · ${foodQuantityText(portion)}</span>
+      <button type="button" class="pill" onclick="removeProjectedFood(${index})" aria-label="Quitar ${escapeOption(portion.name)} de la proyección">Quitar</button></li>`
+  ).join("");
+  if (list.innerHTML !== markup) list.innerHTML = markup;
+  const summary = projectedFoods.length
+    ? `Aporte proyectado · ${nutritionAmountsHTML(added)}. ${projectionGapText(mealGaps(combined))}` : "";
+  const output = document.getElementById("projectionTotals");
+  if (output.textContent !== summary) output.textContent = summary;
+  return combined;
+}
+
+function projectionGapText(remaining) {
+  return Object.values(remaining).some(value => value >= 0.05)
+    ? `Después de esta comida te faltarían ${nutritionAmountsHTML(remaining)}.`
+    : "Con esta comida alcanzarías tus metas de hoy.";
+}
+
 function suggestMeals(catalog, options, remaining, window, rotation = 0) {
   const snack = window.style === "snack";
   const calorieAim = Math.min(remaining.cal, window.limit);
@@ -3285,7 +3609,7 @@ function renderMealSuggestions(totals, now = new Date()) {
   const window = mealWindow(hour);
   const remaining = mealGaps(totals);
   const hourKey = mealHourKey(now);
-  const signature = JSON.stringify([location, hourKey, mealRefreshCount, remaining, foods.length]);
+  const signature = JSON.stringify([location, hourKey, mealRefreshCount, remaining, foods.length, projectedFoods.length > 0]);
   if (signature === lastMealRender) return;
   lastMealRender = signature;
   document.getElementById("mealOccasion").textContent = `${window.label} · ${String(hour).padStart(2, "0")}:00`;
@@ -3300,9 +3624,11 @@ function renderMealSuggestions(totals, now = new Date()) {
   const nearGoal = remaining.cal < 45 && remaining.prot < 4 && remaining.carb < 8 && remaining.fat < 3;
   const box = document.getElementById("mealOptions");
   const note = document.getElementById("mealNote");
-  document.getElementById("mealGap").textContent = gap.length ? `Te faltan ${gap.join(" · ")}.` : "Alcanzaste las metas registradas de hoy.";
+  document.getElementById("mealGap").textContent = projectedFoods.length
+    ? "Sugerencias según lo que faltaría después de tu proyección."
+    : gap.length ? `Te faltan ${gap.join(" · ")}.` : "Alcanzaste las metas registradas de hoy.";
   if (nearGoal) {
-    box.textContent = gap.length ? "Estás cerca de tus metas de hoy." : "";
+    box.textContent = gap.length && !projectedFoods.length ? "Estás cerca de tus metas de hoy." : "";
     note.textContent = "";
     return;
   }
@@ -3326,7 +3652,7 @@ function renderToday() {
   document.getElementById("todayDate").textContent = new Date(today + 'T12:00:00').toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'});
   const items = nutLogs[today] || [];
   const totals = nutritionTotals(items);
-  renderMealSuggestions(totals);
+  renderMealSuggestions(renderProjection(today, totals));
   const calories = totals.cal;
   const target = NUTRITION_GOALS.cal.target;
   const percentage = Math.max(0, Math.min(100, Math.round(calories / target * 100)));
@@ -3350,26 +3676,28 @@ function renderTodayWorkout(today = localToday()) {
   const title = document.getElementById("todayWorkoutTitle");
   const note = document.getElementById("todayWorkoutNote");
   const button = document.getElementById("todayWorkoutAction");
-  button.textContent = draft ? "Continuar sesión" : next ? `Abrir tren ${next.toLowerCase()}` : "Ir a entrenar";
+  button.textContent = draft ? "Continuar sesión" : next ? `Abrir ${trainingSplitLabel(next)}` : "Ir a entrenar";
   button.classList.toggle("btn-sec", !draft && !next);
   if (draft) {
     title.textContent = "Tienes una sesión en curso";
     const date = draft.date === today ? "Hoy" : new Date(draft.date + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short" });
     const series = draft.series === 1 ? "1 serie registrada" : `${draft.series} series registradas`;
-    note.textContent = `Tren ${draft.split.toLowerCase()} · ${date}${draft.series ? ` · ${series}` : ""}`;
+    const label = trainingSplitLabel(draft.split);
+    note.textContent = `${label[0].toUpperCase() + label.slice(1)} · ${date}${draft.series ? ` · ${series}` : ""}`;
   } else if (next) {
     const remaining = week.remaining[next];
-    title.textContent = day.plan === next ? `Hoy toca tren ${next.toLowerCase()}` : `Sigue con tren ${next.toLowerCase()}`;
-    note.textContent = remaining === 1 ? `Te queda una sesión de tren ${next.toLowerCase()} esta semana.`
-      : `Te quedan ${remaining} sesiones de tren ${next.toLowerCase()} esta semana.`;
+    const label = trainingSplitLabel(next);
+    title.textContent = day.plan === next ? `Hoy toca ${label}` : `Sigue con ${label}`;
+    note.textContent = remaining === 1 ? `Te queda una sesión de ${label} esta semana.`
+      : `Te quedan ${remaining} sesiones de ${label} esta semana.`;
   } else if (day.plan === "Descanso") {
     title.textContent = "Hoy tienes descanso programado";
-    note.textContent = day.recorded.length ? `También registraste tren ${day.recorded.join(" y ").toLowerCase()}.`
+    note.textContent = day.recorded.length ? `También registraste ${day.recorded.map(trainingSplitLabel).join(" y ")}.`
       : "Tu descanso forma parte del plan semanal.";
   } else {
     title.textContent = day.recorded.length ? "Hoy ya avanzaste" : week.planned && week.completed === week.planned ? "Cumpliste tu plan semanal" : "Tú eliges la rutina";
-    note.textContent = day.recorded.length ? day.recorded.map(split => `Tren ${split.toLowerCase()} registrado`).join(" · ")
-      : "Superior o inferior, cuando estés listo.";
+    note.textContent = day.recorded.length ? `Registraste ${day.recorded.map(trainingSplitLabel).join(" y ")}.`
+      : "Tren superior, tren inferior o core en casa.";
   }
 }
 const CHART_DAY_MS = 86400000;
@@ -3406,10 +3734,14 @@ function renderDailyQuote(date) {
 }
 
 const TRAINING_PLAN_KEY = "gym_training_plans_v1";
-const TRAINING_SPLITS = ["Superior", "Inferior"];
+const TRAINING_SPLITS = ["Superior", "Inferior", "Core"];
 const TRAINING_DAY_FORMAT = new Intl.DateTimeFormat("es-MX", { weekday: "long", timeZone: "UTC" });
 let trainingCalendarWeek = "";
 let trainingPlanEditorWeek = "";
+
+function trainingSplitLabel(split) {
+  return split === "Core" ? "core en casa" : `tren ${split.toLowerCase()}`;
+}
 
 function trainingDateOffset(date, days) {
   return new Date(Date.parse(date) + days * CHART_DAY_MS).toISOString().slice(0, 10);
@@ -3425,8 +3757,8 @@ function readTrainingPlans() {
 }
 
 function trainingWeekModel(sessions, plan, start, today) {
-  const plannedBySplit = { Superior: 0, Inferior: 0 };
-  const recordedBySplit = { Superior: 0, Inferior: 0 };
+  const plannedBySplit = Object.fromEntries(TRAINING_SPLITS.map(split => [split, 0]));
+  const recordedBySplit = { ...plannedBySplit };
   const end = trainingDateOffset(start, 6);
   const byDate = new Map();
   for (const session of sessions) {
@@ -3445,14 +3777,15 @@ function trainingWeekModel(sessions, plan, start, today) {
     recorded.forEach(split => recordedBySplit[split]++);
     return { date, plan: planned, recorded };
   });
-  const planned = plannedBySplit.Superior + plannedBySplit.Inferior;
-  const recorded = recordedBySplit.Superior + recordedBySplit.Inferior;
+  const totalSessions = counts => Object.values(counts).reduce((total, count) => total + count, 0);
+  const planned = totalSessions(plannedBySplit);
+  const recorded = totalSessions(recordedBySplit);
   const remaining = Object.fromEntries(TRAINING_SPLITS.map(split => [split, Math.max(0, plannedBySplit[split] - recordedBySplit[split])]));
   const day = days.find(item => item.date === today);
   const order = [day?.plan, ...days.filter(item => item.date > today).map(item => item.plan), ...days.map(item => item.plan)];
   const nextSplit = day && day.plan !== "Descanso"
     ? order.find(split => remaining[split] > 0 && !day.recorded.includes(split)) || "" : "";
-  return { start, end, days, planned, recorded, completed: planned - remaining.Superior - remaining.Inferior, nextSplit, remaining };
+  return { start, end, days, planned, recorded, completed: planned - totalSessions(remaining), nextSplit, remaining };
 }
 
 function currentTrainingWeek(today = localToday()) {
@@ -3522,7 +3855,7 @@ function renderTrainingWeek() {
   let next = "Elige tus días de entrenamiento y descanso.";
   if (start < current) next = "Abre esta semana para planear tu siguiente sesión.";
   else if (day?.plan === "Descanso") next = "Hoy tienes descanso programado.";
-  else if (week.nextSplit) next = `Abre tren ${week.nextSplit.toLowerCase()} desde Hoy cuando quieras retomar.`;
+  else if (week.nextSplit) next = `Abre ${trainingSplitLabel(week.nextSplit)} desde Hoy cuando quieras retomar.`;
   else if (complete) next = "Puedes preparar el plan de la siguiente semana.";
   else if (week.planned) next = start > current ? "Tu plan está listo para cuando empiece la semana." : "Consulta el calendario para tu próxima sesión.";
   document.getElementById("trainingWeekSummary").innerHTML = `<p><strong>${escapeOption(highlight)}</strong></p>

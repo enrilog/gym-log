@@ -50,6 +50,16 @@ assert.equal(frontend.trainingWeekModel(sessions, plan, start, '2026-11-23').nex
 const completed = frontend.trainingWeekModel([...sessions, session(today, 'Inferior')], plan, start, today);
 assert.equal(completed.completed, 3);
 assert.equal(completed.nextSplit, '');
+const corePlan = ['Superior', 'Inferior', 'Descanso', '', 'Core', '', 'Descanso'];
+const round = [[5], [30], [30], [12, 10], [20], [25]];
+assert.equal(frontend.validCoreRound(round), true);
+assert.equal(frontend.validCoreRound([...round.slice(0, -1), ['']]), false);
+const coreSession = frontend.coreWorkout(today, [round, round, round], '1:30 min', '');
+assert.equal(frontend.trainingWeekModel(sessions, corePlan, start, today).nextSplit, 'Core');
+const coreWeek = frontend.trainingWeekModel([...sessions, coreSession], corePlan, start, today);
+assert.equal(coreWeek.remaining.Core, 0);
+assert.equal(coreWeek.remaining.Inferior, 1);
+assert.deepEqual(Array.from(coreWeek.days[4].recorded), ['Core']);
 
 const improvement = frontend.latestTrainingImprovement([sessions[1], sessions[0]], start, today);
 assert.equal(improvement.change, 'Misma carga · +2 repeticiones totales');

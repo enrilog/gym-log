@@ -41,6 +41,21 @@ assert.equal(run('NUTRITION_GOALS.cal.target'), 2800);
 assert.deepEqual(native(run('nutLogs')), {}, 'goal changes do not rewrite history');
 context.applyCalorieGoal(2700);
 
+const nativeCatalog = native(run('foods'));
+const tortilla = context.projectionMatches(nativeCatalog, 'tortillas')[0].food;
+assert.match(tortilla.name, /^Tortilla de maíz \(1 pza\)$/);
+const tortillaPortion = context.projectedPortion(tortilla, 5);
+const projection = context.projectedMeal({ cal: 1800, prot: 90, carb: 215, fat: 60 }, [tortillaPortion]);
+assert.deepEqual(native(projection.added), { cal: 320, prot: 7.5, carb: 67.5, fat: 2.5 });
+assert.deepEqual(native(context.mealGaps(projection.combined)), { cal: 580, prot: 42.5, carb: 72.5, fat: 17.5 });
+assert.deepEqual(native(run('nutLogs')), {}, 'projections do not write food logs');
+for (const [search, calories] of [['bola', 188], ['ribeye', 291], ['aguja norteña', 277], ['picanha', 281], ['top sirloin', 212]]) {
+  const cut = context.projectionMatches(nativeCatalog, search).find(match => match.food.cal === calories)?.food;
+  assert.equal(cut?.quantityMode, 'grams', search);
+  assert.equal(context.projectedPortion(cut, 200).cal, calories * 2);
+}
+assert.equal(run('SIMPLE_MEALS.every(([, , ingredients]) => simpleMealPortions(ingredients).length === ingredients.length)'), true);
+
 const today = '2026-11-22';
 const dates = Array.from({ length: 22 }, (_, index) =>
   new Date(Date.parse(today) - 86400000 * index).toISOString().slice(0, 10));

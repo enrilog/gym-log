@@ -17,7 +17,8 @@ Aplicación web progresiva (PWA) de archivo único (`index.html`) diseñada para
   - `Peso_Corporal`: `["Fecha", "Peso_kg", "Cambio_vs_65kg", "Faltante_75kg"]`
 
 ## 3. Reglas de Negocio del Gimnasio (No Modificar sin Instrucción)
-- **Divisiones:** `Superior` (descanso por defecto `2:00 min`) e `Inferior` (descanso por defecto `1:30 min`), ambos trabajados a `RIR 2`.
+- **Divisiones de gimnasio:** `Superior` (descanso por defecto `2:00 min`) e `Inferior` (descanso por defecto `1:30 min`), ambos trabajados a `RIR 2`.
+- **Core en casa:** división `Core`. Cada serie es una vuelta de seis ejercicios consecutivos, registrados en segundos. Se guardan tres vueltas por sesión, con descanso ajustable entre vueltas (por defecto `1:30 min`). Usa la columna existente `Series_Reps` para las duraciones y la unidad `s`.
 - **Series de Aproximación:** Siempre calcular y mostrar sugerencia de calentamiento entre `-4 kg` y `-10 kg` por debajo del peso efectivo.
 - **15 Ejercicios Oficiales Activos:**
   - *Superior:* `Levantamiento horizontal hombros unilateral en polea`, `Bíceps predicador en máquina`, `Fly pecho en máquina`, `Jalón de espalda con barra en polea`, `Remo cerrado en máquina`, `Jalón de tríceps unilateral en polea`, `Rear reverse delt unilateral en máquina`, `Shoulder press bilateral en máquina`.
