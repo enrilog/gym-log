@@ -1034,6 +1034,8 @@ function foodQuantityText(item) {
   return `${item.qty} unidad${Number(item.qty) === 1 ? '' : 'es'}`;
 }
 const FOOD_SOURCES = {
+  subwayMx: { label: "Subway México · tabla nutrimental de noviembre de 2025", url: "https://www.subway.com/-/media/Mexico/Documents/Nutritional-Info/Mexico_Nutrition_020725CS_SP.pdf#page=1" },
+  albondigasChipotle: { label: "TEPJF · receta de albóndigas en caldillo de chipotle", url: "https://www.oaj.gob.mx/resources/convocatorias/ServiciosGenerales/2025/ACLARACIONES_OAJ_SEA_DGRM_LPN_005_2026.pdf#page=226" },
   cinepolis: { label: "Menú Cinépolis México · gramajes", url: "https://static.cinepolis.com/pdf/menu-nuevo-version-2-mx.pdf" },
   profecoRamen: { label: "Profeco · estudio de sopas instantáneas", url: "https://revistadelconsumidor.profeco.gob.mx/media/revistas/revista_2026_9_completo.pdf" },
   barcelTakis: { label: "Barcel México · Takis Fuego", url: "https://www.barcel.com.mx/marcas/takis/fuego" },
@@ -1174,11 +1176,21 @@ EXPANDED_FOODS.push(
     ["Rib eye de res a la parrilla", 291, 23.69, 21.81, "ribeye rib-eye ojo de bife", "usdaBeef"], // SR28 23197
     ["Aguja de res a la parrilla", 277, 24.98, 19.64, "aguja norteña chuck eye", "usdaBeef"], // SR28 23140
     ["Picaña de res a la parrilla con grasa", 281, 26.3, 19.5, "picanha picaña tapa de sirloin rump cap", "tbcaPicanha"],
-    ["Sirloin de res asado", 212, 29.33, 9.67, "top sirloin solomillo alto res", "usdaBeef"] // SR28 13451
+    ["Sirloin de res asado", 212, 29.33, 9.67, "top sirloin solomillo alto res", "usdaBeef"], // SR28 13451
+    ["New York de res a la parrilla", 264, 26.44, 16.78, "new york strip striploin top loin contrafile", "usdaBeef"], // SR28 13910
+    ["T-bone de res a la parrilla", 294, 24.21, 21.13, "t bone tbone short loin", "usdaBeef"], // SR28 13908
+    ["Porterhouse de res a la parrilla", 276, 25.4, 18.57, "porter house lomo corto", "usdaBeef"], // SR28 23002
+    ["Filete magro de res a la parrilla", 198, 30.7, 8.32, "filet mignon tenderloin solomillo", "usdaBeef"], // SR28 13442
+    ["Tri-tip de res asado", 265, 29.97, 15.18, "tri tip tritip punta de sirloin colita de cuadril", "usdaBeef"], // SR28 23545
+    ["Falda de res asada estilo flank steak", 192, 27.66, 8.23, "falda flank steak", "usdaBeef"], // SR28 13948
+    ["Costilla corta de res estofada", 305, 25.48, 22.58, "short rib costillas cortas", "usdaBeef"], // SR28 23125
+    ["Chambarete magro de res cocido", 201, 33.68, 6.36, "chamorro ossobuco osobuco jarrete shank", "usdaBeef"], // SR28 13228
+    ["Cuete de res asado", 167, 29.66, 4.46, "cuete peceto eye of round", "usdaBeef"], // SR28 13415
+    ["Flat iron de res a la parrilla", 210, 27.59, 11.07, "flatiron top blade espaldilla paleta", "usdaBeef"], // SR28 13598
   ].map(([name, cal, prot, fat, searchTerms, source]) => ({
     cat: "Carnes, pescados y alternativas", name: name + " (100 g)", cal, prot, carb: 0, fat, searchTerms, source,
     quantityMode: "grams", estimatedPreparation: true,
-    note: "Pesa la parte cocida que comes. Referencia sin aceite ni salsas añadidos."
+    note: "Pesa la parte cocida que comes, sin hueso. Referencia sin aceite ni salsas añadidos."
   })),
   { cat: "Guisados y Proteínas", name: "Espinazo de cerdo cocido (100 g)", cal: 182, prot: 25.9, carb: 0, fat: 8,
     quantityMode: "grams", source: "porkNeck", searchTerms: "espinazo puerco",
@@ -1237,13 +1249,44 @@ NUT_SNACKS.push({
   searchTerms: "mantequilla de almendra almendras almond butter"
 }); // NDB 12195, valores para 16 g
 
-// Platillos del FNDDS 2021–2023. Valores por 100 g comestibles.
+// Platillos del FNDDS 2021–2023 y estimaciones por receta. Valores por 100 g comestibles.
 const PREPARED_FOODS = [
+  ["Sándwiches", [
+    ["Sándwich de jamón y queso en pan blanco", 213, 14.08, 22.43, 7.46, "sandwiches jamon queso", 140], // FNDDS 27520220
+    ["Sándwich de pavo y queso en pan integral", 214, 14.17, 21.56, 7.64, "sandwiches pechuga pavo integral", 145], // FNDDS 27540040
+    ["Sándwich de roast beef en pan integral", 192, 14.89, 23.8, 3.84, "sandwiches rosbif res asada integral", 150], // FNDDS 27513055
+    ["Sándwich de bistec en pan blanco", 249, 17.91, 25.45, 8.07, "sandwiches steak res carne", 160], // FNDDS 27514010
+    ["Sándwich de pollo a la parrilla", 216, 21.82, 19.69, 4.84, "sandwiches filete pechuga pollo", 175], // FNDDS 27540195
+    ["Sándwich de pollo BBQ en pan integral", 199, 16.47, 23.3, 4.42, "sandwiches pollo barbacoa barbecue", 155], // FNDDS 27540131
+    ["Sándwich de ensalada de atún en pan integral", 217, 10.52, 17.07, 11.89, "sandwiches atun mayonesa", 145], // FNDDS 27550735
+    ["Sándwich de cerdo", 226, 17.73, 25.45, 5.47, "sandwiches puerco", 145], // FNDDS 27520520
+    ["Sándwich de salami en pan blanco", 321, 15.05, 25.8, 17.14, "sandwiches salame embutido", 130], // FNDDS 27560520
+    ["Sándwich de corned beef en pan blanco", 259, 13.65, 25.68, 11.02, "sandwiches res curada", 145], // FNDDS 27510910
+    ["Sub de albóndigas", 207, 11.3, 21.31, 8.23, "sandwiches sandwich albondiga meatball", 170], // FNDDS 27510700
+  ]],
+  ["Cuernitos y panadería", [
+    ["Cuernito de mantequilla", 406, 8.2, 45.8, 21, "cuernitos croissant medialuna panaderia", 60], // FNDDS 51166000
+    ["Cuernito de chocolate", 421, 7.4, 49.4, 22.79, "cuernitos croissant pan de chocolate chocolatine", 70], // FNDDS 51166200
+    ["Cuernito de queso", 414, 9.2, 47, 20.9, "cuernitos croissant queso", 65], // FNDDS 51166100
+    ["Cuernito con relleno de fruta", 396, 7.75, 47.04, 19.72, "cuernitos croissant fruta mermelada", 70], // FNDDS 51166500
+    ["Cuernito con huevo", 309, 11.45, 21.35, 19.72, "cuernitos croissant huevo desayuno", 110], // FNDDS 34001400
+    ["Cuernito con huevo y jamón", 284, 12.29, 18.81, 17.76, "cuernitos croissant huevo jamon desayuno", 125], // FNDDS 34001430
+    ["Cuernito con huevo y tocino", 326, 13.81, 19.28, 21.34, "cuernitos croissant huevo tocino bacon", 125], // FNDDS 34001420
+    ["Cuernito con huevo y salchicha", 325, 12.67, 16.59, 23.03, "cuernitos croissant huevo salchicha desayuno", 125], // FNDDS 34001410
+    ["Cuernito de jamón y queso suizo", 320.5, 13.94, 25.32, 18.11, "cuernitos croissant jamon queso sandwich", 110, "Estimación con 60 g de cuernito, 30 g de jamón y 20 g de queso suizo."], // FNDDS 51166000, 25230210 y 14109010
+  ]],
   ["Antojitos y Maíz", [
     ["Taco de pescado", 275, 11.62, 22.99, 15.29, "tacos pescado"], // FNDDS 58102210
     ["Tamal de dulce", 259, 2.22, 35.61, 12.57, "tamal dulce"], // FNDDS 53430700
     ["Fajita de pollo en tortilla", 206, 11.33, 17.99, 9.8, "fajitas pollo"], // FNDDS 58105000
     ["Fajita de camarón en tortilla", 189, 8.33, 18.35, 8.92, "fajitas camarones"], // FNDDS 58105060
+    ["Enchiladas de res", 191, 9.76, 14.64, 10.54, "enchilada carne res", 210], // FNDDS 58102810
+    ["Gordita de carne", 296, 16.99, 13.12, 19.36, "gorditas maiz carne rellena", 120], // FNDDS 58104290
+    ["Gordita de frijoles", 207, 5.83, 20.17, 11.81, "gorditas maiz frijol", 120], // FNDDS 58104260
+    ["Chimichanga de pollo", 304, 12.5, 25.76, 16.42, "burrito frito pollo", 150], // FNDDS 58104530
+    ["Empanada de res", 333, 12.09, 27.45, 19.2, "empanadas carne res", 95], // FNDDS 58116117
+    ["Empanada de pollo", 309, 12.57, 27.45, 16.46, "empanadas pollo", 95], // FNDDS 58116125
+    ["Pupusa de queso", 256, 11.72, 22.39, 13.25, "pupusas maiz queso", 110], // FNDDS 58105100
   ]],
   ["Guisados y Proteínas", [
     ["Nuggets de pollo empanizados", 307, 15.92, 14.93, 20.36, "nugget pollo"], // FNDDS 24198729
@@ -1254,6 +1297,10 @@ const PREPARED_FOODS = [
     ["Chorizo", 341, 19.3, 2.63, 28.1, "chorizo cocido"], // FNDDS 25220710
     ["Pollo en salsa teriyaki", 163, 25.73, 1.62, 5.96, "pollo teriyaki"], // FNDDS 27145000
     ["Pecho de res cocido", 231, 29.41, 0, 12.04, "brisket"], // FNDDS 21417100
+    ["Albóndigas de res en chipotle", 174, 17.39, 7.67, 7.65, "albondigas al chipotle albondigas chipotle enchipotladas caldillo jitomate", 180, "Estimación de albóndigas de res con arroz, huevo, pan molido y caldillo de jitomate con chipotle. Pesa las albóndigas junto con el caldillo que comas.", "albondigasChipotle"], // Receta de referencia TEPJF; estimación con 55% res 90/10 cocida, 10% arroz FNDDS 56205008, 5% huevo SR28 01129, 5% pan molido SR28 18079 y 25% caldillo aproximado con FNDDS 74402250.
+    ["Pollo al curry", 107, 6.48, 6.54, 6.48, "curry pollo chicken", 180], // FNDDS 27146150
+    ["Res estilo stroganoff", 150, 10.06, 6.21, 9.33, "estrogonof strogonoff res crema", 180], // FNDDS 27113100
+    ["Camarones con ajo y mantequilla", 192, 15.41, 2.27, 12.98, "camaron camarones ajo mantequilla scampi", 140], // FNDDS 27150230
   ]],
   ["Sopas, Leguminosas y Arroz", [
     ["Sopa de tortilla", 102, 4.22, 12.56, 4.17, "sopa azteca"], // FNDDS 58421080
@@ -1263,6 +1310,10 @@ const PREPARED_FOODS = [
     ["Sopa de lentejas en caldo", 60, 3.82, 10.2, 0.69, "lenteja caldosa lentejas con caldo", 255, "Pesa las lentejas y el caldo que consumas juntos. Referencia para sopa sin carne."], // FNDDS 41603010
     ["Arroz frito con pollo", 173, 7.28, 27.62, 3.66, "yakimeshi pollo"], // FNDDS 58150320
     ["Arroz frito con camarón", 166, 6.68, 27.85, 2.97, "yakimeshi camaron"], // FNDDS 58150510
+    ["Sopa minestrone", 40, 1.71, 7.3, 0.5, "menestra italiana sopa verduras minestron", 245], // FNDDS 75651000
+    ["Sopa de miso con tofu", 24, 2.21, 2.3, 0.85, "caldo miso soya sopa japonesa", 240], // FNDDS 41601070
+    ["Paella de mariscos", 143, 8.03, 16.44, 4.76, "arroz mariscos paella", 220], // FNDDS 27350020
+    ["Arroz biryani con pollo", 104, 7.15, 13.55, 2.38, "arroz especiado biriani biryani pollo", 220], // FNDDS 27243100
   ]],
   ["Ensaladas y guarniciones", [
     ["Crotones de pan", 465, 10.8, 63.5, 18.3, "crutones croutons croton cruton", 15], // FNDDS 51185000
@@ -1276,6 +1327,7 @@ const PREPARED_FOODS = [
     ["Salsa verde", 38, 1.13, 6.36, 0.89, "salsa tomatillo", 30], // FNDDS 74402350
     ["Aderezo César regular", 542, 2.17, 3.3, 57.85, "aderezo ensalada cesar", 15], // FNDDS 83102000
     ["Hummus natural", 243, 7.35, 14.9, 17.1, "dip garbanzo humus", 30], // FNDDS 41205070
+    ["Ensalada griega sin aderezo", 48, 2.75, 4.35, 2.26, "ensalada feta aceitunas pepino", 150], // FNDDS 75146000
   ]],
   ["Pescados y mariscos preparados", [
     ["Ceviche", 63, 10.53, 3.58, 0.76, "cebiche pescado"], // FNDDS 27151030
@@ -1289,10 +1341,14 @@ const PREPARED_FOODS = [
     ["Macarrones con queso", 223, 8.68, 23.08, 10.5, "mac and cheese"], // FNDDS 58145110
     ["Sushi roll California", 94, 2.92, 18.39, 0.67, "rollo sushi california"], // FNDDS 58151180
     ["Sushi roll de salmón", 103, 6.88, 15.3, 1.28, "rollo sushi salmon"], // FNDDS 58151200
+    ["Lo mein de res", 129, 9.73, 16.18, 2.77, "fideos chinos lo mein res", 200], // FNDDS 58136150
+    ["Pad thai de pollo", 154, 8.13, 14.36, 7.5, "fideos tailandeses pad thai pollo", 210], // FNDDS 58137230
   ]],
   ["Desayunos, Frutas y Básicos", [
     ["Huevos rancheros", 121, 6.68, 8.85, 6.65, ""], // FNDDS 32105180
     ["Hot cakes sencillos", 282, 7.41, 35.32, 12.07, "hotcakes pancakes panqueques"], // FNDDS 55101000
+    ["Waffle sencillo", 373, 8.7, 41.5, 18.82, "waffles gofre gofres waffle belga", 75], // FNDDS 55201000
+    ["Pan de maíz casero", 287, 6.55, 42.87, 9.8, "cornbread pan de elote estilo americano", 65], // FNDDS 52202060
     ["Pan francés", 273, 10.36, 32.34, 11.38, "tostada francesa french toast"], // FNDDS 55301000
   ]],
   ["Botanas y postres", [
@@ -1301,10 +1357,12 @@ const PREPARED_FOODS = [
     ["Churros", 419, 6.05, 48.87, 22.21, "churro"], // FNDDS 53520200
     ["Pay de queso", 399, 5.29, 34.82, 26.52, "cheesecake pastel queso"], // FNDDS 53104500
     ["Gelatina de postre regular", 60, 1.22, 14.19, 0, ""], // FNDDS 91501010
+    ["Muffin con chispas de chocolate", 402, 5.77, 55.4, 19.04, "muffins magdalena chocolate panque", 75], // FNDDS 52302500
+    ["Empanada dulce de fruta", 260, 2.67, 36.96, 11.51, "empanadas dulce fruta panaderia", 80], // FNDDS 53453150
   ]],
-].flatMap(([cat, rows]) => rows.map(([name, cal, prot, carb, fat, searchTerms, defaultAmount, note]) => ({
+].flatMap(([cat, rows]) => rows.map(([name, cal, prot, carb, fat, searchTerms, defaultAmount, note, source = "fndds"]) => ({
   cat, name: name + " (100 g)", cal, prot, carb, fat, searchTerms, defaultAmount, note, estimatedPreparation: true,
-  quantityMode: "grams", source: "fndds"
+  quantityMode: "grams", source
 })));
 
 // Referencias aproximadas por 100 ml de bebida lista para tomar.
@@ -1343,6 +1401,30 @@ const COMMERCIAL_PORTION_LABELS = {
   grams: "100 g", milliliters: "100 ml", pieces: "1 pieza", packages: "1 envase", portions: "1 porción"
 };
 const COMMERCIAL_FOODS = [
+  ["Subway México", "subwayMx", "pieces", [
+    ["de atún", 236, 320, 19, 40, 10, "atun mayonesa"],
+    ["de pechuga de pavo", 205, 270, 15, 44, 4, "pavo turkey"],
+    ["de pollo", 226, 290, 25, 39, 4, "pollo rostizado chicken"],
+    ["de jamón", 219, 270, 16, 40, 6, "jamon ham"],
+    ["de pollo teriyaki", 247, 330, 22, 52, 4, "pollo estilo teriyaki cebolla dulce"],
+    ["de costillas BBQ", 264, 470, 21, 48, 22, "costilla barbacoa barbecue"],
+    ["Chicken Bacon Ranch", 252, 390, 29, 40, 13, "pollo tocino ranch ranchero"],
+    ["Italiano B.M.T.", 224, 390, 19, 40, 17, "bmt italiano salami pepperoni"],
+    ["de carne y queso", 175, 360, 30, 43, 10, "steak cheese res bistec"],
+    ["Melt", 242, 370, 22, 43, 12, "queso derretido"],
+    ["de milanesa de pollo", 237, 390, 19, 51, 14, "pollo empanizado"],
+    ["de pollo parmesano", 270, 430, 21, 55, 16, "pollo queso parmesano"],
+    ["Texano", 275, 490, 30, 47, 18, "sub texano"],
+    ["Tripleta", 237, 520, 28, 48, 23, "sub tripleta"],
+    ["American Teriyaki", 272, 470, 24, 64, 13, "pollo teriyaki americano"],
+    ["Costillas Holy Moly Guacamole", 279, 660, 23, 58, 38, "costilla guacamole aguacate"],
+  ].map(([name, grams, cal, prot, carb, fat, searchTerms]) => [
+    `Subway ${name} de 15 cm`, cal, prot, carb, fat, `subways sandwich sandwiches footlong 30 cm ${searchTerms}`, {
+      pieceGrams: grams,
+      portionPreset: { label: "Usar 30 cm (2 piezas de 15 cm)", amount: 2 },
+      note: "Receta estándar de 15 cm. El tamaño de 30 cm equivale a dos piezas de 15 cm en el registro. Los macros varían con el pan y los extras."
+    }
+  ])],
   ["Cine y comida rápida", "fndds", "grams", [
     ["Banderilla de salchicha empanizada", 250, 8.57, 26.96, 12.02, "corn dog salchicha frita", {"defaultAmount": 85, "estimatedPreparation": true}], // FNDDS 27560300
     ["Hamburguesa de res con queso de comida rápida", 299, 16.42, 23.96, 14.78, "cheeseburger queso", {"defaultAmount": 120, "estimatedPreparation": true}], // FNDDS 27510160

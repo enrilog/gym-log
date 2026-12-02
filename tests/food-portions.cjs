@@ -85,3 +85,38 @@ context.prevFood();
 assert.equal(catalogNode('foodPortionPreset').hidden, true);
 assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(nutLogs)', context)), history);
 console.log('OK: categoría de nueces y semillas, preparaciones distintas, medida de pecanas e historial intacto.');
+
+const bySearch = query => context.projectionMatches(foods, query).map(match => match.food);
+const subway = foods.filter(food => food.cat === 'Subway México');
+assert.equal(subway.length, 16);
+const turkeySub = bySearch('subways pavo')[0];
+assert(turkeySub);
+assert.equal(turkeySub.quantityMode, 'pieces');
+assert.equal(turkeySub.pieceGrams, 205);
+assert.equal(turkeySub.source, 'subwayMx');
+catalogNode('fSel').value = String(foods.indexOf(turkeySub));
+context.configureFoodQuantity(true);
+catalogNode('fQty').value = '1';
+context.prevFood();
+assert.match(catalogNode('fPrev').textContent, /^1 pieza · 270 kcal/);
+assert.equal(catalogNode('foodPortionPreset').hidden, false);
+context.useFoodPortionPreset();
+assert.equal(Number(catalogNode('fQty').value), 2);
+assert.match(catalogNode('fPrev').textContent, /^2 piezas · 540 kcal/);
+assert.deepEqual(JSON.parse(JSON.stringify(context.foodNutritionForPortion(turkeySub, 2))),
+  { cal: 540, prot: 30, carb: 88, fat: 8 });
+
+const meatballs = bySearch('albondigas en chipotle')[0];
+assert.equal(meatballs.quantityMode, 'grams');
+assert.equal(meatballs.estimatedPreparation, true);
+assert.equal(meatballs.source, 'albondigasChipotle');
+assert.match(meatballs.note, /caldillo que comas/);
+assert.equal(bySearch('sandwich roast beef')[0].quantityMode, 'grams');
+assert(bySearch('croissant chocolate').some(food => food.name.startsWith('Cuernito de chocolate')));
+assert(bySearch('cuernito jamon queso').some(food => food.name.startsWith('Cuernito de jamón y queso suizo')));
+assert(bySearch('short rib').some(food => food.name === 'Costilla corta de res estofada (100 g)'));
+assert.equal(foods.filter(food => food.cat === 'Sándwiches').length, 11);
+assert.equal(foods.filter(food => food.cat === 'Cuernitos y panadería').length, 9);
+assert.equal(new Set(foods.map(food => context.foodKey(food.name))).size, foods.length);
+assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(nutLogs)', context)), history);
+console.log('OK: búsqueda de platillos nuevos y Subway México por 15 y 30 cm, con historial intacto.');
