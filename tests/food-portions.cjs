@@ -120,3 +120,18 @@ assert.equal(foods.filter(food => food.cat === 'Cuernitos y panadería').length,
 assert.equal(new Set(foods.map(food => context.foodKey(food.name))).size, foods.length);
 assert.deepEqual(JSON.parse(vm.runInContext('JSON.stringify(nutLogs)', context)), history);
 console.log('OK: búsqueda de platillos nuevos y Subway México por 15 y 30 cm, con historial intacto.');
+
+const chop = bySearch('chuleta cerdo').find(food => food.name === 'Chuleta de cerdo asada (100 g)');
+assert.equal(chop.quantityMode, 'grams');
+assert.match(chop.note, /hueso/);
+assert.equal(context.projectedPortion(chop, 150).prot, 38.4);
+assert.equal(bySearch('rissoto').length, 4);
+const risotto = bySearch('rissoto parmesano').find(food => food.source === 'risottoCrea');
+assert.equal(context.projectedPortion(risotto, 200).cal, 362);
+assert.equal(context.projectedPortion(risotto, 200).carb, 52.2);
+const carbonara = bySearch('pasta italiana carbonara')[0];
+assert.equal(carbonara.quantityMode, 'grams');
+assert.equal(carbonara.source, 'carbonaraCrea');
+assert.equal(context.projectedPortion(carbonara, 200).cal, 490);
+assert.equal(context.projectedPortion(carbonara, 200).carb, 59.2);
+assert.equal(bySearch('pasta italiana').length, 9);

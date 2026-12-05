@@ -1034,6 +1034,15 @@ function foodQuantityText(item) {
   return `${item.qty} unidad${Number(item.qty) === 1 ? '' : 'es'}`;
 }
 const FOOD_SOURCES = {
+  carbonaraCrea: { label: "CREA · pasta a la carbonara", url: "https://www.alimentinutrizione.it/tabelle-nutrizionali/PC0037" },
+  pestoCrea: { label: "CREA · pasta al pesto genovés", url: "https://www.alimentinutrizione.it/tabelle-nutrizionali/PC0018" },
+  bologneseCrea: { label: "CREA · pasta a la boloñesa", url: "https://www.alimentinutrizione.it/tabelle-nutrizionali/PC0017" },
+  amatricianaCrea: { label: "CREA · pasta a la amatriciana", url: "https://www.alimentinutrizione.it/tabelle-nutrizionali/PC0039" },
+  risottoCrea: { label: "CREA · risotto al parmesano", url: "https://www.alimentinutrizione.it/tabelle-nutrizionali/PC0009" },
+  risottoMushroomTbca: { label: "TBCA · risotto de champiñones", url: "https://www.tbca.net.br/base-dados-en/int_food_composition_2_edit.php?cod_produto=BRC0626A" },
+  risottoChickenTbca: { label: "TBCA · risotto de pollo", url: "https://www.tbca.net.br/base-dados-en/int_food_composition_2_edit.php?cod_produto=BRC1151A" },
+  risottoShrimpTbca: { label: "TBCA · risotto de camarones", url: "https://www.tbca.net.br/base-dados-en/int_food_composition_2_edit.php?cod_produto=BRC0625A" },
+  usdaPork: { label: "USDA SR28 · cortes de cerdo", url: "https://www.ars.usda.gov/ARSUserFiles/80400535/Data/SR/SR28/reports/sr28fg10.pdf" },
   subwayMx: { label: "Subway México · tabla nutrimental de noviembre de 2025", url: "https://www.subway.com/-/media/Mexico/Documents/Nutritional-Info/Mexico_Nutrition_020725CS_SP.pdf#page=1" },
   albondigasChipotle: { label: "TEPJF · receta de albóndigas en caldillo de chipotle", url: "https://www.oaj.gob.mx/resources/convocatorias/ServiciosGenerales/2025/ACLARACIONES_OAJ_SEA_DGRM_LPN_005_2026.pdf#page=226" },
   cinepolis: { label: "Menú Cinépolis México · gramajes", url: "https://static.cinepolis.com/pdf/menu-nuevo-version-2-mx.pdf" },
@@ -1249,7 +1258,7 @@ NUT_SNACKS.push({
   searchTerms: "mantequilla de almendra almendras almond butter"
 }); // NDB 12195, valores para 16 g
 
-// Platillos del FNDDS 2021–2023 y estimaciones por receta. Valores por 100 g comestibles.
+// Platillos y preparaciones. Valores por 100 g comestibles.
 const PREPARED_FOODS = [
   ["Sándwiches", [
     ["Sándwich de jamón y queso en pan blanco", 213, 14.08, 22.43, 7.46, "sandwiches jamon queso", 140], // FNDDS 27520220
@@ -1297,6 +1306,9 @@ const PREPARED_FOODS = [
     ["Chorizo", 341, 19.3, 2.63, 28.1, "chorizo cocido"], // FNDDS 25220710
     ["Pollo en salsa teriyaki", 163, 25.73, 1.62, 5.96, "pollo teriyaki"], // FNDDS 27145000
     ["Pecho de res cocido", 231, 29.41, 0, 12.04, "brisket"], // FNDDS 21417100
+    ["Chuleta de cerdo asada", 209, 25.61, 0, 11.06, "chuletas puerco lomo cerdo pork chop con hueso", 120, "Pesa solo la carne cocida y la grasa que comas. Excluye el hueso.", "usdaPork"], // SR28 10038
+    ["Chuleta magra de cerdo a la sartén", 172, 30.46, 0, 4.62, "chuletas puerco lomo cerdo plancha deshuesada pork chop", 120, "Referencia de lomo deshuesado y sin grasa visible.", "usdaPork"], // SR28 10181
+    ["Chuleta de cerdo empanizada", 229, 25.06, 7.16, 10.58, "chuletas puerco cerdo capeada rebozada breaded pork chop", 120, "Pesa la porción cocida con su empanizado. Excluye el hueso."], // FNDDS 22101310
     ["Albóndigas de res en chipotle", 174, 17.39, 7.67, 7.65, "albondigas al chipotle albondigas chipotle enchipotladas caldillo jitomate", 180, "Estimación de albóndigas de res con arroz, huevo, pan molido y caldillo de jitomate con chipotle. Pesa las albóndigas junto con el caldillo que comas.", "albondigasChipotle"], // Receta de referencia TEPJF; estimación con 55% res 90/10 cocida, 10% arroz FNDDS 56205008, 5% huevo SR28 01129, 5% pan molido SR28 18079 y 25% caldillo aproximado con FNDDS 74402250.
     ["Pollo al curry", 107, 6.48, 6.54, 6.48, "curry pollo chicken", 180], // FNDDS 27146150
     ["Res estilo stroganoff", 150, 10.06, 6.21, 9.33, "estrogonof strogonoff res crema", 180], // FNDDS 27113100
@@ -1314,6 +1326,10 @@ const PREPARED_FOODS = [
     ["Sopa de miso con tofu", 24, 2.21, 2.3, 0.85, "caldo miso soya sopa japonesa", 240], // FNDDS 41601070
     ["Paella de mariscos", 143, 8.03, 16.44, 4.76, "arroz mariscos paella", 220], // FNDDS 27350020
     ["Arroz biryani con pollo", 104, 7.15, 13.55, 2.38, "arroz especiado biriani biryani pollo", 220], // FNDDS 27243100
+    ["Risotto al parmesano", 181, 4.1, 26.1, 7.5, "rissoto risoto arroz italiano parmigiana queso parmesano", 280, "Arroz cremoso con parmesano.", "risottoCrea"],
+    ["Risotto de champiñones", 146, 3.5, 18.1, 6.81, "rissoto risoto arroz italiano hongos setas funghi", 220, "Referencia con champiñones y shiitake.", "risottoMushroomTbca"],
+    ["Risotto de pollo", 178, 16.7, 9.93, 7.7, "rissoto risoto arroz italiano pechuga pollo", 220, "Referencia con pechuga, jitomate y parmesano.", "risottoChickenTbca"],
+    ["Risotto de camarones", 156, 8.97, 11.7, 7.83, "rissoto risoto arroz italiano camaron camarones mariscos", 220, "Referencia con camarón, jitomate y parmesano.", "risottoShrimpTbca"],
   ]],
   ["Ensaladas y guarniciones", [
     ["Crotones de pan", 465, 10.8, 63.5, 18.3, "crutones croutons croton cruton", 15], // FNDDS 51185000
@@ -1343,6 +1359,16 @@ const PREPARED_FOODS = [
     ["Sushi roll de salmón", 103, 6.88, 15.3, 1.28, "rollo sushi salmon"], // FNDDS 58151200
     ["Lo mein de res", 129, 9.73, 16.18, 2.77, "fideos chinos lo mein res", 200], // FNDDS 58136150
     ["Pad thai de pollo", 154, 8.13, 14.36, 7.5, "fideos tailandeses pad thai pollo", 210], // FNDDS 58137230
+    // Para las fichas CREA, el total de carbohidratos incluye la fibra.
+    ["Pasta a la carbonara", 245, 10.8, 29.6, 10.3, "pasta italiana spaghetti espagueti carbonara", 230, "Referencia de pasta con huevo, queso y guanciale.", "carbonaraCrea"],
+    ["Pasta al pesto genovés", 175, 6.7, 22.9, 7.2, "pasta italiana pesto albahaca genovese", 240, "Pasta preparada con pesto de albahaca.", "pestoCrea"],
+    ["Pasta a la boloñesa", 168, 8.4, 17.2, 8, "pasta italiana bolognese ragu carne espagueti tagliatelle", 330, "Pasta con ragú de carne.", "bologneseCrea"],
+    ["Pasta a la amatriciana", 241, 7.5, 30.7, 11, "pasta italiana amatriciana bucatini tomate jitomate guanciale", 270, "Referencia con jitomate, guanciale y pecorino.", "amatricianaCrea"],
+    ["Fettuccine Alfredo con pollo", 206, 5.83, 15.41, 13.33, "pasta italiana fetuccini fettucine fetuchini alfredo pollo", 220, "Estimación con pasta de restaurante en salsa cremosa con pollo."], // FNDDS 58146421
+    ["Penne al pomodoro", 106, 3.69, 19.88, 1.2, "pasta italiana penne pluma jitomate tomate salsa roja", 220, "Referencia casera de pasta con salsa de jitomate."], // FNDDS 58146222
+    ["Ravioles de queso y espinaca con salsa de jitomate", 117, 5.19, 16.82, 3.37, "pasta italiana ravioli ravioles espinaca queso tomate", 220], // FNDDS 58131610
+    ["Tortellini de queso con salsa de jitomate", 149, 6.18, 23, 3.65, "pasta italiana tortelini tortellini queso tomate", 220], // FNDDS 58134620
+    ["Ñoquis de papa", 135, 2.44, 17.2, 6.33, "pasta italiana gnocchi noquis papa patata", 200], // FNDDS 58122220
   ]],
   ["Desayunos, Frutas y Básicos", [
     ["Huevos rancheros", 121, 6.68, 8.85, 6.65, ""], // FNDDS 32105180
