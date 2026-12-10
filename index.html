@@ -118,6 +118,16 @@
     .exercise-comparison > div {min-width:0;padding:10px;background:var(--input);border-radius:10px;overflow-wrap:anywhere;}
     .exercise-comparison .pill {margin-top:8px;white-space:normal;text-align:left;min-height:44px;}
     .exercise-advice {margin:7px 0 12px;}
+    .exercise-target {line-height:1.5;overflow-wrap:anywhere;}
+    .exercise-rest-action[hidden],#nextWorkoutRecommendations[hidden] {display:none;}
+    .exercise-rest-action {min-height:44px;}
+    #nextWorkoutRecommendations {margin-top:16px;}
+    #nextWorkoutRecommendations > summary {display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;cursor:pointer;}
+    #nextWorkoutRecommendations > summary::after {content:'+';color:var(--muted);}
+    #nextWorkoutRecommendations[open] > summary::after {content:'−';}
+    .next-workout-list {margin:0;list-style:none;}
+    .next-workout-list li {padding:10px 0;border-top:1px solid var(--border);}
+    .next-workout-list li > p {margin-top:4px;}
     .exercise-history {border-top:1px solid var(--border);margin-top:14px;padding-top:12px;}
     .exercise-history h3 {font-size:14px;}
     .exercise-history ul {list-style:none;}
@@ -290,6 +300,11 @@
       <button type="button" class="btn btn-ghost" onclick="addExtraEx()">+ Añadir ejercicio</button>
       <button type="button" class="btn" onclick="saveWorkout()">Guardar Entrenamiento</button>
     </div>
+    <details class="card" id="nextWorkoutRecommendations" hidden>
+      <summary class="sec-t">Sugerencias para la próxima sesión</summary>
+      <p class="sub" id="nextWorkoutReference"></p>
+      <ul class="next-workout-list" id="nextWorkoutExercises"></ul>
+    </details>
   </section>
 
   <!-- VISTA 2: NUTRICIÓN -->
@@ -1678,6 +1693,7 @@ function exerciseRir(exercise) {
 }
 
 const LOAD_STEPS_KEY = "gym_load_steps_v1";
+const MAX_WORKOUT_REST_SECONDS = 4 * 60;
 
 function recentExerciseRecords(name, split, before, sessions = workouts) {
   const first = trainingDateOffset(before, -56);
@@ -1715,10 +1731,10 @@ function usableExerciseRecord(record) {
 
 function getAdvice(last, increment, targetRir, plan, context = {}) {
   const { min, max, series } = plan;
-  const result = (txt, reason, kind = "keep", recommendedWeight) => ({
-    txt, reason, cls: "tag " + kind, recommendedWeight
+  const result = (txt, reason, kind = "keep", suggestions = {}) => ({
+    txt, reason, cls: "tag " + kind, ...suggestions
   });
-  if (!last) return result("Registra una referencia", `Empieza con ${series} series de ${min}–${max} a RIR ${targetRir}. Elige una carga que permita repetir la técnica.`);
+  if (!last) return result("Registra una referencia", "Elige una carga que te permita mantener la técnica en todo el rango de repeticiones.");
   if (last.status === "❎" || context.status === "❎") {
     return result("Revisa la molestia", "Evita aumentar la carga si el movimiento provoca molestias.", "err");
   }
@@ -1754,9 +1770,12 @@ function getAdvice(last, increment, targetRir, plan, context = {}) {
   }
   if (Math.min(...reps) < min || (rir !== null && rir < targetRir)) {
     const drop = reps.length > 1 && reps[0] >= min && (reps[0] - Math.min(...reps.slice(1))) / reps[0] >= .3;
-    return result("Ajusta para entrar en el rango", drop
-      ? `La caída entre series fue marcada. Prueba 30–60 s más de descanso y, si sigues debajo de ${min} reps a RIR ${targetRir}, usa menos carga.`
-      : `Busca ${min}–${max} repeticiones por serie a RIR ${targetRir}. Reduce la carga si la necesitas para sostener el rango y el esfuerzo.`);
+    const referenceRest = previousRest || restSeconds(plan.rest);
+    const longerRest = Math.min(MAX_WORKOUT_REST_SECONDS, Math.ceil((referenceRest + 30) / 30) * 30);
+    if (drop && longerRest > referenceRest) {
+      return result("Prueba más descanso", `Las repeticiones cayeron entre series. Si sigues debajo de ${min} reps a RIR ${targetRir} con el descanso sugerido, prueba menos carga.`, "keep", { recommendedRest: longerRest });
+    }
+    return result("Ajusta para entrar en el rango", `Busca ${min}–${max} repeticiones por serie a RIR ${targetRir}. Reduce la carga si lo necesitas para sostener el rango y el esfuerzo.`);
   }
   if (reps.every(rep => rep >= max)) {
     if (rir === null) return result("Repite y registra el RIR", "Alcanzaste el tope de repeticiones. Registra el RIR de la última serie efectiva para decidir sobre la carga.");
@@ -1773,7 +1792,7 @@ function getAdvice(last, increment, targetRir, plan, context = {}) {
     }
     const next = +(Number(last.weight) + increment).toFixed(2);
     const display = value => value.toLocaleString("es-MX", { maximumFractionDigits: 2 });
-    return result(`Prueba ${display(next)} ${last.unit}`, `Confirmaste el tope en dos sesiones comparables. Si con el nuevo peso bajas de ${min} reps a RIR ${targetRir}, vuelve a la carga anterior.`, "up", next);
+    return result(`Prueba ${display(next)} ${last.unit}`, `Confirmaste el tope en dos sesiones comparables. Si con el nuevo peso bajas de ${min} reps a RIR ${targetRir}, vuelve a la carga anterior.`, "up", { recommendedWeight: next });
   }
   if (totals.length === 3 && totals[0] === totals[1] && totals[1] === totals[2] &&
       trend[2].date <= trainingDateOffset(last.date, -14)) {
@@ -1787,6 +1806,45 @@ function loadStepKey(name, unit) {
   return JSON.stringify([canonicalExerciseName(name), unit]);
 }
 
+function workoutRirTarget() {
+  const match = document.getElementById("gRir").value.match(/^RIR ([0-5])$/);
+  return match ? Number(match[1]) : 2;
+}
+
+function exerciseTargetText(plan, targetRir, rest) {
+  return `${plan.series} × ${plan.min}–${plan.max} reps · RIR ${targetRir} · ${restDuration(rest)} de descanso`;
+}
+
+function nextWorkoutAdvice(sessions, date, split, targetRir, steps) {
+  const session = sessions.find(item => item.date === date && item.split === split);
+  if (!session || !TEMPLATES[split]) return [];
+  const before = trainingDateOffset(date, 1);
+  const activeNames = new Set(TEMPLATES[split].map(([name]) => name));
+  const names = [...new Set(session.exercises.map(exercise => canonicalExerciseName(exercise.name)))];
+  return names.filter(name => activeNames.has(name)).map(name => {
+    const history = recentExerciseRecords(name, split, before, sessions);
+    const [last] = history;
+    const plan = exercisePlan(name);
+    const advice = getAdvice(last, Number(steps[loadStepKey(name, last.unit)]), targetRir, plan, { history });
+    const rest = Math.max(restSeconds(plan.rest), advice.recommendedRest || 0);
+    return { name, target: exerciseTargetText(plan, targetRir, rest), action: advice.txt };
+  });
+}
+
+function renderNextWorkoutRecommendations() {
+  const panel = document.getElementById("nextWorkoutRecommendations");
+  const date = document.getElementById("gDate").value;
+  const steps = JSON.parse(localStorage.getItem(LOAD_STEPS_KEY) || "{}");
+  const suggestions = nextWorkoutAdvice(workouts, date, curSplit, workoutRirTarget(), steps);
+  if (panel.dataset.session !== `${date}_${curSplit}`) panel.open = false;
+  panel.dataset.session = `${date}_${curSplit}`;
+  panel.hidden = !suggestions.length;
+  if (!suggestions.length) return;
+  document.getElementById("nextWorkoutReference").textContent = `A partir de la sesión de ${trainingSplitLabel(curSplit)} del ${date}.`;
+  document.getElementById("nextWorkoutExercises").innerHTML = suggestions.map(({ name, target, action }) => `
+    <li><strong>${escapeOption(name)}</strong><p>${escapeOption(target)}</p><p class="sub">${escapeOption(action)}</p></li>`).join("");
+}
+
 function refreshExerciseAdvice(card, last, history) {
   const date = document.getElementById("gDate").value || localToday();
   history ??= recentExerciseRecords(card.dataset.name, curSplit, date);
@@ -1797,13 +1855,15 @@ function refreshExerciseAdvice(card, last, history) {
   step.value = steps[loadStepKey(card.dataset.name, unit)] || "";
   step.setAttribute("aria-label", `Incremento mínimo disponible en ${unit}`);
   card.querySelector(".step-unit").textContent = unit;
-  const target = Number(document.getElementById("gRir").value.split(" ").at(-1)) || 0;
+  const target = workoutRirTarget();
   const order = completionOrder(card);
-  const plan = { ...exercisePlan(card.dataset.name), series: Number(card.querySelector(".i-series").value) };
+  const plan = exercisePlan(card.dataset.name);
+  const restField = card.querySelector(".i-rest");
+  const selectedRest = restSeconds(restField.value) || restSeconds(plan.rest);
   const advice = getAdvice(last, Number(step.value), target, plan, {
     history, unit: card.dataset.unit, status: card.dataset.status,
     setup: [card.querySelector(".i-mode").value, card.querySelector(".i-setup").value].join(" · "),
-    rest: restSeconds(card.querySelector(".i-rest").value),
+    rest: selectedRest,
     position: Number.isFinite(order) ? workoutOrderOffset(date) + order : null
   });
   if (advice.recommendedWeight !== undefined) ensureWeightOption(card.querySelector(".i-w"), advice.recommendedWeight);
@@ -1811,6 +1871,17 @@ function refreshExerciseAdvice(card, last, history) {
   tag.className = advice.cls + " advice-tag";
   tag.textContent = advice.txt;
   card.querySelector(".exercise-advice").textContent = advice.reason;
+  const rest = Math.max(selectedRest, advice.recommendedRest || 0);
+  card.querySelector(".exercise-target").textContent = `Sugerido · ${exerciseTargetText(plan, target, rest)}`;
+  const restAction = card.querySelector(".exercise-rest-action");
+  restAction.hidden = rest === selectedRest;
+  if (!restAction.hidden) {
+    restAction.textContent = `Usar ${restDuration(rest)} de descanso`;
+    restAction.onclick = () => {
+      restField.value = restDuration(rest);
+      restField.dispatchEvent(new Event("change", { bubbles: true }));
+    };
+  }
 }
 
 function saveLoadStep(input) {
@@ -1823,6 +1894,7 @@ function saveLoadStep(input) {
   else delete steps[key];
   localStorage.setItem(LOAD_STEPS_KEY, JSON.stringify(steps));
   refreshExerciseAdvice(card, last);
+  renderNextWorkoutRecommendations();
 }
 
 function warmupTxt(w, u) {
@@ -1849,6 +1921,7 @@ function syncSessionRirRest(updateRest = false) {
     if (updateRest) c.querySelector(".i-rest").value = restVal || exercisePlan(c.dataset.name).rest;
     refreshExerciseAdvice(c);
   });
+  renderNextWorkoutRecommendations();
   saveWorkoutDraft(true);
 }
 
@@ -2081,6 +2154,7 @@ function renderExList() {
     coreDraft = draft;
     document.getElementById("gRest").value = draft?.rest || "1:30 min";
     document.getElementById("gNotes").value = draft?.notes || "";
+    document.getElementById("nextWorkoutRecommendations").hidden = true;
     return renderCoreSession();
   }
   coreDraft = null;
@@ -2130,6 +2204,7 @@ function renderExList() {
     if (box.firstElementChild) box.firstElementChild.open = true;
   }
   sortExerciseCards();
+  renderNextWorkoutRecommendations();
 }
 
 const CORE_ROUNDS = 3;
@@ -2246,10 +2321,10 @@ function saveCoreWorkout() {
 }
 
 const RIR_OPTIONS = Array.from({ length: 6 }, (_, i) => `RIR ${i}`);
-const REST_OPTIONS = Array.from({ length: 8 }, (_, i) => {
-  const seconds = (i + 1) * 30;
+function restDuration(seconds) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")} min`;
-});
+}
+const REST_OPTIONS = Array.from({ length: MAX_WORKOUT_REST_SECONDS / 30 }, (_, i) => restDuration((i + 1) * 30));
 function escapeOption(value) {
   return String(value).replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 }
@@ -2291,7 +2366,7 @@ function makeExCard(name, defU, setup, warn) {
   div.dataset.completed = "false";
   div.dataset.order = document.querySelectorAll("#exList .ex-card").length;
   div.innerHTML = `
-    <summary class="ex-summary"><span class="ex-number">·</span><div class="ex-title"><div class="ex-name">${escapeOption(name)}</div><div class="sub ex-preview">${last ? `Última vez: ${last.weight} ${last.unit} · ${escapeOption(cleanReps(last.reps))}` : 'Sin registro previo · Abre para empezar'}</div></div><button type="button" class="complete-btn" aria-pressed="false" aria-label="Marcar completado: ${escapeOption(name)}" onclick="toggleExerciseCompleted(this,event)">○</button></summary>
+    <summary class="ex-summary"><span class="ex-number">·</span><div class="ex-title"><div class="ex-name">${escapeOption(name)}</div><div class="sub exercise-target"></div></div><button type="button" class="complete-btn" aria-pressed="false" aria-label="Marcar completado: ${escapeOption(name)}" onclick="toggleExerciseCompleted(this,event)">○</button></summary>
     <div class="exercise-body">
     <div class="tags">
       <span class="tag advice-tag"></span>
@@ -2300,6 +2375,7 @@ function makeExCard(name, defU, setup, warn) {
       ${warn ? `<span class="tag err">${warn}</span>` : ""}
     </div>
     <p class="sub exercise-advice"></p>
+    <button type="button" class="pill exercise-rest-action" hidden></button>
     <div class="exercise-comparison">
       <div><b>Última vez${last ? ` · ${escapeOption(last.date)}` : ""}</b>
         <p class="sub">${last ? `${escapeOption(last.weight)} ${escapeOption(last.unit)}${last.historicalBilateral ? " (convertidos)" : ""} · ${escapeOption(cleanReps(last.reps))} reps${exerciseRir(last) === null ? "" : ` · RIR ${exerciseRir(last)}`}` : "Sin registro previo"}</p>
@@ -2322,7 +2398,6 @@ function makeExCard(name, defU, setup, warn) {
       <div>
         <label>Series efectivas</label>
         <select class="i-series" aria-label="Número de series efectivas" onchange="renderRepSelectors(this.closest('.ex-card'))">${optionsHTML([1, 2, 3, 4, 5, 6], plan.series)}</select>
-        <span class="sub">Objetivo: ${plan.min}–${plan.max} reps por serie</span>
       </div>
     </div>
     <div class="warmup-row"><b>Serie 0 · Aproximación</b><div class="row2">
@@ -2429,7 +2504,8 @@ function addExtraEx() {
 }
 
 function saveWorkout() {
-  const date = normalizeDate(document.getElementById("gDate").value) || new Date().toISOString().split("T")[0];
+  const dateField = document.getElementById("gDate");
+  const date = normalizeDate(dateField.value) || localToday();
   const sessionRir = document.getElementById("gRir").value.trim();
   const sessionRest = document.getElementById("gRest").value.trim();
   const rawNotes = document.getElementById("gNotes").value.trim();
@@ -2473,11 +2549,13 @@ function saveWorkout() {
   if (!enqueue({ type: "workout", payload: s })) return;
   localStorage.removeItem(activeDraftKey);
   activeDraftKey = "";
+  dateField.value = date;
   stopRestTimer();
   renderExList();
   renderProgressAndRanks();
   renderTodayWorkout();
-
+  const nextWorkout = document.getElementById("nextWorkoutRecommendations");
+  if (!nextWorkout.hidden) nextWorkout.open = true;
 
   toast("Sesión guardada en este dispositivo");
 }

@@ -54,7 +54,9 @@ assert.match(advise(top, 5, [top, prior]).txt, /Gana margen/);
 assert.equal(advise({ ...top, reps: '17, 17' }, 5, [record(top.date, '17, 17'), record(prior.date, '17, 17')]).recommendedWeight, 30);
 assert.match(advise({ ...top, notes: 'Bilateral | 2:00 min | Objetivo (RIR 2)' }, 2.5).txt, /registra el RIR/);
 assert.match(advise({ ...top, notes: 'Bilateral | RIR 1' }, 2.5).txt, /entrar en el rango/);
-assert.match(advise({ ...top, reps: '15, 0' }, 2.5).reason, /más de descanso/);
+assert.equal(advise({ ...top, reps: '15, 8' }, 2.5).recommendedRest, 150);
+assert.equal(advise({ ...top, reps: '15, 8', notes: top.notes.replace('2:00', '4:00') }, 2.5).recommendedRest, undefined);
+assert.equal(frontend.exerciseTargetText(plan, 2, 150), '2 × 10–15 reps · RIR 2 · 2:30 min de descanso');
 assert.equal(advise({ ...top, status: '❎' }, 2.5, [top, prior]).cls, 'tag err');
 assert.match(advise(top, 2.5, [top, prior], { status: '📉' }).txt, /Repite/);
 assert.equal(advise({ ...top, reps: '15, NA' }, 2.5).cls, 'tag keep');
@@ -88,6 +90,21 @@ vm.runInContext('workouts = sanitizeWorkoutsList(rows)', frontend);
 assert.equal(frontend.recentExerciseRecords(exercise.name, 'Superior', '2026-11-23')[0].reps, exercise.reps);
 assert.equal(frontend.recentExerciseRecords(exercise.name, 'Superior', '2026-11-24')[0].reps, latest.reps);
 assert.equal(frontend.recentExerciseRecords(exercise.name, 'Inferior', '2026-11-24').length, 0);
+
+const flySessions = [prior, top, record('2026-11-27', '11, 10')].map(entry => ({
+  date: entry.date, split: 'Superior', exercises: [entry]
+}));
+const steps = { [frontend.loadStepKey(exercise.name, exercise.unit)]: 1.25 };
+const next = frontend.nextWorkoutAdvice(flySessions, top.date, 'Superior', 2, steps);
+assert.equal(next.length, 1);
+assert.match(next[0].action, /26\.25 kg/, 'the just-saved session is included, with future sessions excluded');
+assert.match(next[0].target, /2 × 10–15 reps · RIR 2 · 2:00 min/);
+assert.equal(frontend.nextWorkoutAdvice(flySessions, prior.date, 'Superior', 2, steps)[0].action, 'Confirma el tope una vez más');
+assert.equal(frontend.nextWorkoutAdvice(flySessions, top.date, 'Inferior', 2, steps).length, 0);
+const nextWithDrop = frontend.nextWorkoutAdvice([{ ...flySessions[1],
+  exercises: [{ ...top, reps: '15, 8' }]
+}], top.date, 'Superior', 2, steps);
+assert.match(nextWithDrop[0].target, /2:30 min/);
 
 const chest = { ...record('2026-11-24', '9, 8, 0'), name: 'Chest press vertical en máquina' };
 const volume = frontend.muscleVolume([
