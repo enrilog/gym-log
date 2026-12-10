@@ -27,9 +27,21 @@ assert.equal(frontend.readWarmup({ notes: '' }), null);
 assert.equal(frontend.readWarmup({ notes: '[Serie 0: 15 kg x 0]' }), null);
 assert.equal(frontend.exerciseVolume({ ...exercise, notes: '[Serie 0: 22 lbs x 10]' }), 775);
 assert.equal(frontend.readWarmup(exercise).reps, 12);
-assert.equal(frontend.getAdvice(exercise).cls, 'tag keep');
-assert.match(frontend.getAdvice({ ...exercise, reps: '12, 10, 8' }, 2.5).txt, /serie 3/);
-const progression = frontend.getAdvice({ ...exercise, reps: '12, 12, 12' }, 1.25);
+const plan = frontend.exercisePlan(exercise.name);
+assert.deepEqual([plan.series, plan.min, plan.max], [2, 10, 15]);
+assert.equal(frontend.exercisePlan('Máquina hack horizontal').rest, '3:00 min');
+const advise = (record, step = 0, history = [record], context = {}) =>
+  frontend.getAdvice(record, step, 2, plan, { history, ...context });
+const record = (date, reps = '15, 15', patch = {}) => ({
+  ...exercise, date, reps, notes: 'Bilateral | RIR 2 | 2:00 min | [Posición: 4]', ...patch
+});
+const top = record('2026-11-24');
+const prior = record('2026-11-21');
+assert.equal(advise(exercise).cls, 'tag keep');
+assert.match(advise(record(top.date, '13, 11')).txt, /serie 2/);
+assert.match(advise(record(top.date, '15')).txt, /Completa las series/);
+assert.match(advise(top, 1.25).txt, /una vez más/);
+const progression = advise(top, 1.25, [top, prior]);
 assert.match(progression.txt, /26\.25 kg/);
 frontend.Option = function(label, value) { this.label = label; this.value = value; };
 const weights = [{ value: '26' }, { value: '26.5' }];
@@ -37,13 +49,26 @@ const weightSelect = { options: weights, add: (option, next) => weights.splice(w
 frontend.ensureWeightOption(weightSelect, progression.recommendedWeight);
 frontend.ensureWeightOption(weightSelect, progression.recommendedWeight);
 assert.deepEqual(weights.map(option => option.value), ['26', '26.25', '26.5']);
-assert.match(frontend.getAdvice({ ...exercise, reps: '12, 12, 12', unit: 'lbs' }, 5).txt, /30 lbs/);
-assert.match(frontend.getAdvice({ ...exercise, reps: '12, 12, 12' }).txt, /menor salto/);
-assert.match(frontend.getAdvice({ ...exercise, reps: '12, 12, 12', notes: '' }, 2.5).txt, /registra el RIR/);
-assert.match(frontend.getAdvice({ ...exercise, reps: '12, 12, 12', notes: 'RIR 1' }, 2.5).txt, /Mantén o baja/);
-assert.match(frontend.getAdvice({ ...exercise, reps: '12, 12, 0' }, 2.5).txt, /Mantén o baja/);
-assert.equal(frontend.getAdvice({ ...exercise, reps: '12, 12, 12', status: '❎' }, 2.5).cls, 'tag err');
-assert.equal(frontend.getAdvice({ ...exercise, reps: '12, NA, 12' }, 2.5).cls, 'tag keep');
+assert.match(advise(top, 0, [top, prior]).txt, /salto de tu máquina/);
+assert.match(advise(top, 5, [top, prior]).txt, /Gana margen/);
+assert.equal(advise({ ...top, reps: '17, 17' }, 5, [record(top.date, '17, 17'), record(prior.date, '17, 17')]).recommendedWeight, 30);
+assert.match(advise({ ...top, notes: 'Bilateral | 2:00 min | Objetivo (RIR 2)' }, 2.5).txt, /registra el RIR/);
+assert.match(advise({ ...top, notes: 'Bilateral | RIR 1' }, 2.5).txt, /entrar en el rango/);
+assert.match(advise({ ...top, reps: '15, 0' }, 2.5).reason, /más de descanso/);
+assert.equal(advise({ ...top, status: '❎' }, 2.5, [top, prior]).cls, 'tag err');
+assert.match(advise(top, 2.5, [top, prior], { status: '📉' }).txt, /Repite/);
+assert.equal(advise({ ...top, reps: '15, NA' }, 2.5).cls, 'tag keep');
+assert.equal(advise({ ...top, weight: 0 }, 2.5).recommendedWeight, undefined);
+assert.equal(advise(top, 2.5, [top, prior], { position: 8 }).recommendedWeight, undefined);
+assert.equal(advise(top, 2.5, [top, prior], { setup: 'Unilateral' }).recommendedWeight, undefined);
+assert.equal(advise(top, 2.5, [top, prior], { rest: 180 }).recommendedWeight, undefined);
+assert.equal(advise(top, 2.5, [top, { ...prior, notes: prior.notes.replace('4]', '8]') }]).recommendedWeight, undefined);
+assert.equal(advise(top, 2.5, [top, { ...prior, notes: prior.notes.replace('RIR 2', 'RIR 0') }]).recommendedWeight, undefined);
+const stable = ['2026-11-24', '2026-11-17', '2026-11-10'].map(date => record(date, '13, 12'));
+assert.match(advise(stable[0], 2.5, stable).txt, /3 sesiones sin avance/);
+const decline = stable.map((entry, i) => ({ ...entry, reps: `${11 + i}, 11` }));
+assert.match(advise(decline[0], 2.5, decline).txt, /recuperación/);
+assert.equal(frontend.exerciseRir({ notes: 'En máquina | 2:00 min | Objetivo (RIR 2) | Nota del ejercicio: "RIR 0"' }), null);
 
 const latest = { ...exercise, reps: '10, 10, 9', notes: exercise.notes.replace('15 kg x 12', '15 kg x 1') };
 assert.equal(frontend.compareExerciseSessions(exercise, latest), 'Misma carga · +2 repeticiones totales');
@@ -52,15 +77,32 @@ assert.equal(frontend.compareExerciseSessions(exercise, { ...latest, notes: 'Uni
 assert.equal(frontend.compareExerciseSessions(exercise, { ...exercise, weight: 27.5 }), '+2.5 kg con las mismas repeticiones por serie');
 const historicalTriceps = frontend.calibratedPlateLoad({ name: 'Tríceps polea', weight: 44, unit: 'kg', reps: '12, 12' });
 assert.equal(historicalTriceps.weight, 22);
-assert.match(frontend.getAdvice(historicalTriceps).txt, /unilateral/);
+assert.match(advise(historicalTriceps).txt, /unilateral/);
+assert.equal(frontend.calibratedPlateLoad({ ...historicalTriceps, historicalBilateral: false, weight: 36, notes: 'Unilateral · Doble polea' }).weight, 36);
 frontend.rows = [
-  { date: '2026-11-18', exercises: [exercise] },
-  { date: '2026-11-23', exercises: [latest] },
-  { date: '', exercises: [{ ...latest, weight: 99 }] }
+  { date: '2026-11-18', split: 'Superior', exercises: [exercise] },
+  { date: '2026-11-23', split: 'Superior', exercises: [latest] },
+  { date: '', split: 'Superior', exercises: [{ ...latest, weight: 99 }] }
 ];
 vm.runInContext('workouts = sanitizeWorkoutsList(rows)', frontend);
-assert.equal(frontend.findLastEx(exercise.name, '2026-11-21').reps, exercise.reps);
-assert.equal(frontend.findLastEx(exercise.name, '2026-11-24').weight, latest.weight);
+assert.equal(frontend.recentExerciseRecords(exercise.name, 'Superior', '2026-11-23')[0].reps, exercise.reps);
+assert.equal(frontend.recentExerciseRecords(exercise.name, 'Superior', '2026-11-24')[0].reps, latest.reps);
+assert.equal(frontend.recentExerciseRecords(exercise.name, 'Inferior', '2026-11-24').length, 0);
+
+const chest = { ...record('2026-11-24', '9, 8, 0'), name: 'Chest press vertical en máquina' };
+const volume = frontend.muscleVolume([
+  { date: chest.date, split: 'Superior', exercises: [chest, chest, { ...exercise, status: '❎' }] },
+  { date: chest.date, split: 'Core', exercises: [exercise] },
+  { date: '2026-11-25', split: 'Superior', exercises: [exercise] }
+], '2026-11-18', '2026-11-24');
+assert.equal(volume.totals.Pectoral.direct, 2);
+assert.equal(volume.totals.Tríceps.indirect, 1);
+assert.equal(volume.uncertainEffort, 0);
+assert.equal(frontend.plannedMuscleVolume().Pectoral, 10);
+assert.equal(frontend.plannedMuscleVolume().Dorsales, 8);
+assert.equal(frontend.plannedMuscleVolume().Cuádriceps, 10);
+assert.equal(frontend.compareExerciseSessions(prior, { ...top, reps: '16, 16', notes: top.notes.replace('4]', '8]') }), '');
+assert.equal(frontend.compareExerciseSessions(prior, { ...top, reps: '16, 16', notes: top.notes.replace('2:00', '3:00') }), '');
 
 local.set('gym_draft_v1_2026-11-21_Superior', JSON.stringify({ exercises: [{ reps: ['', ''] }] }));
 local.set('gym_draft_v1_2026-11-20_Superior', JSON.stringify({ exercises: [{ reps: ['10', ''] }], updatedAt: 55 }));
@@ -118,4 +160,4 @@ written[0][7] = '10, 9, 8'; // Sheets removes the text-prefix apostrophe when re
 const sessions = backend.readWorkoutsFromSheet({ getDataRange: () => ({ getValues: () => [[], ...written] }) });
 assert.equal(frontend.exerciseVolume(sessions[0].exercises[0]), 855);
 assert.equal(sessions[0].exercises[0].reps, exercise.reps);
-console.log('OK: serie 0, consejo con todas las series y RIR, incrementos, historial comparable, borradores y temporizador.');
+console.log('OK: planificación por ejercicio, volumen muscular, doble progresión, orden, recuperación, borradores y temporizador.');

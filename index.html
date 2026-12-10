@@ -98,6 +98,11 @@
     .training-week-days li[aria-current=date] strong {color:var(--accent);}
     .training-week-days .tag {font-size:12px;display:inline-block;margin-bottom:3px;}
     .training-week-actions {display:flex;flex-wrap:wrap;gap:8px;}
+    .muscle-volume-table { width:100%; border-collapse:collapse; font-size:.85rem; margin:10px 0; }
+    .muscle-volume-table th,.muscle-volume-table td { padding:7px 4px; border-bottom:1px solid var(--border); text-align:right; }
+    .muscle-volume-table th:first-child { text-align:left; }
+    .muscle-volume-table tbody th { font-weight:600; }
+    .muscle-volume-summary { margin:8px 0; }
     #currentTrainingWeek[hidden],#copyPreviousTrainingPlan[hidden] {display:none;}
     .training-plan-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0;}
     .training-plan-fields label {margin-bottom:4px;}
@@ -258,12 +263,12 @@
           <input type="date" id="gDate" aria-label="Fecha del entrenamiento" onchange="renderExList()" />
         </div>
         <div id="gymRirField">
-          <label>RIR de Sesión</label>
-          <select id="gRir" aria-label="RIR de sesión" onchange="syncSessionRirRest()"></select>
+          <label>RIR objetivo</label>
+          <select id="gRir" aria-label="RIR objetivo de sesión" onchange="syncSessionRirRest()"></select>
         </div>
         <div>
-          <label>Descanso Series</label>
-          <select id="gRest" aria-label="Descanso de series" onchange="syncSessionRirRest()"></select>
+          <label>Descanso general</label>
+          <select id="gRest" aria-label="Descanso de series" onchange="syncSessionRirRest(true)"></select>
         </div>
       </div>
       <div>
@@ -390,6 +395,10 @@
       </div>
       <p class="sub" style="margin-top:8px;">El plan se guarda en este dispositivo.</p>
     </div>
+    <div class="card" aria-labelledby="muscleVolumeTitle">
+      <div class="sec-h"><h2 class="sec-t" id="muscleVolumeTitle">Volumen para hipertrofia</h2></div>
+      <div id="muscleVolume"></div>
+    </div>
     <div class="card" aria-labelledby="weeklyTitle">
       <div class="sec-h"><h2 class="sec-t" id="weeklyTitle">Revisión semanal hacia los 75 kg</h2></div>
       <p class="sub">Compara dos periodos de 7 días cerrados. Ritmo objetivo de +0.25 a +0.35 kg por semana.</p>
@@ -479,7 +488,7 @@
         </div>
         <div class="stat-tile">
           <div class="stat-num" id="statGainPct">+0%</div>
-          <div class="stat-lbl">Fuerza vs Día 1</div>
+          <div class="stat-lbl">Carga récord vs. inicio</div>
         </div>
       </div>
       <div style="display:flex; justify-content:space-between; font-size:0.72rem; color:var(--muted);">
@@ -528,6 +537,7 @@
   <form onsubmit="saveTrainingPlan(event)">
     <h2 class="sec-t" id="trainingPlanTitle">Plan semanal</h2>
     <p class="sub" id="trainingPlanRange" style="margin:6px 0 10px;"></p>
+    <button type="button" class="pill" onclick="useHypertrophyWeek()">Probar rutina de 4 días</button>
     <button type="button" class="pill" id="copyPreviousTrainingPlan" onclick="copyPreviousTrainingPlan()">Usar plan de la semana anterior</button>
     <div class="training-plan-fields" id="trainingPlanFields"></div>
     <div class="actions" style="margin-top:12px;">
@@ -599,6 +609,33 @@ const TEMPLATES = {
     ["Máquina de cuádriceps", "kg", "En máquina", ""]
   ]
 };
+
+// Por sesión: series, rango de repeticiones, descanso y músculos (directo = 1, secundario = 0.5).
+const HYPERTROPHY_PLAN = {
+  "Chest press vertical en máquina": [3, 6, 12, "2:30 min", { Pectoral: 1, Tríceps: .5, "Deltoides anterior": .5 }],
+  "Jalón de espalda con barra en polea": [3, 8, 12, "2:30 min", { Dorsales: 1, "Espalda alta": .5, Bíceps: .5 }],
+  "Remo cerrado en máquina": [2, 8, 12, "2:30 min", { "Espalda alta": 1, Dorsales: .5, Bíceps: .5, "Deltoides posterior": .5 }],
+  "Fly pecho en máquina": [2, 10, 15, "2:00 min", { Pectoral: 1 }],
+  "Levantamiento horizontal hombros unilateral en polea": [3, 12, 20, "1:30 min", { "Deltoides lateral": 1 }],
+  "Rear reverse delt unilateral en máquina": [2, 12, 20, "1:30 min", { "Deltoides posterior": 1 }],
+  "Bíceps predicador en máquina": [2, 10, 15, "2:00 min", { Bíceps: 1 }],
+  "Jalón de tríceps unilateral en polea": [2, 10, 15, "1:30 min", { Tríceps: 1 }],
+  "Máquina hack horizontal": [3, 8, 12, "3:00 min", { Cuádriceps: 1, Glúteos: .5, Aductores: .5 }],
+  "Femoral sentado en máquina": [3, 8, 15, "2:00 min", { Isquiotibiales: 1 }],
+  "Máquina de cuádriceps": [2, 10, 15, "2:00 min", { Cuádriceps: 1 }],
+  "Gemelos en máquina hack horizontal": [3, 12, 20, "2:00 min", { Pantorrillas: 1 }],
+  "Patada de glúteo unilateral parado en máquina": [2, 10, 15, "1:30 min", { Glúteos: 1 }],
+  "Apertura de piernas en máquina": [2, 12, 20, "1:30 min", { Abductores: 1 }],
+  "Cierre de piernas en máquina": [2, 10, 15, "1:30 min", { Aductores: 1 }]
+};
+const HISTORICAL_MUSCLES = {
+  "Shoulder press bilateral en máquina": { "Deltoides anterior": 1, "Deltoides lateral": .5, Tríceps: .5 }
+};
+
+function exercisePlan(name) {
+  const [series, min, max, rest] = HYPERTROPHY_PLAN[canonicalExerciseName(name)] || [3, 8, 12, "2:00 min"];
+  return { series, min, max, rest };
+}
 
 const ARCHIVED_TEMPLATES = [
   ["Shoulder press bilateral en máquina", "kg", "Bilateral · Nivel 8 · Agarre neutro", ""]
@@ -845,15 +882,17 @@ function readWorkoutPosition(exercise) {
 }
 
 function exerciseVolume(exercise) {
-  const canon = canonicalExerciseName(exercise.name);
-  const kg = normalizeTricepsUnilateralKg(canon, toKg(exercise.weight, exercise.unit));
+  const kg = exercisePlateKg(exercise);
   const reps = cleanReps(exercise.reps).split(",").reduce((sum, value) => sum + (parseInt(value, 10) || 0), 0);
   const warmup = readWarmup(exercise);
   return kg * reps + (warmup ? toKg(warmup.weight, warmup.unit) * warmup.reps : 0);
 }
 
-function normalizeTricepsUnilateralKg(canonName, kg) {
-  if (canonName === "Jalón de tríceps unilateral en polea" && kg >= 36) {
+function exercisePlateKg(exercise) {
+  const kg = toKg(exercise.weight, exercise.unit);
+  if (exercise.historicalBilateral) return kg;
+  const explicitUnilateral = exerciseSetup(exercise).split(" · ").some(part => /^unilateral\b/i.test(part));
+  if (canonicalExerciseName(exercise.name) === "Jalón de tríceps unilateral en polea" && kg >= 36 && !explicitUnilateral) {
     return Math.floor(kg / 2);
   }
   return kg;
@@ -1624,7 +1663,7 @@ function toast(msg) {
 
 function calibratedPlateLoad(exercise) {
   const kg = toKg(exercise.weight, exercise.unit);
-  const normalized = normalizeTricepsUnilateralKg(canonicalExerciseName(exercise.name), kg);
+  const normalized = exercisePlateKg(exercise);
   return normalized !== kg ? { ...exercise, weight: normalized, unit: "kg", historicalBilateral: true } : exercise;
 }
 
@@ -1634,68 +1673,140 @@ function effectiveReps(value) {
 }
 
 function exerciseRir(exercise) {
-  const match = exerciseMetadataNotes(exercise).match(/\bRIR\s*([0-5])\b/i);
+  const match = exerciseMetadataNotes(exercise).match(/(?:^| \| )RIR\s*([0-5])(?= \| |$)/i);
   return match ? Number(match[1]) : null;
 }
 
-function findLastEx(targetName, through = localToday()) {
-  const targetCanon = canonicalExerciseName(targetName);
-  for (let i = workouts.length - 1; i >= 0; i--) {
-    const session = workouts[i];
-    if (!session.date || session.date > through) continue;
-    const exercise = session.exercises.findLast(e => canonicalExerciseName(e.name) === targetCanon);
-    if (exercise) return { ...calibratedPlateLoad(exercise), date: session.date };
-  }
-  return null;
-}
-
-const EFFECTIVE_REP_RANGE = { min: 8, max: 12 };
 const LOAD_STEPS_KEY = "gym_load_steps_v1";
 
-function getAdvice(last, increment = 0, targetRir = 2) {
-  const { min, max } = EFFECTIVE_REP_RANGE;
-  if (!last) return { txt: "Registra una referencia", cls: "tag", reason: `Objetivo: ${min}–${max} repeticiones por serie a RIR ${targetRir}.` };
-  if (last.status === "❎") return { txt: "Cuida la carga", cls: "tag err", reason: "Marcaste molestia en el último registro. No se sugiere aumentar." };
-  if (last.status === "📉") return { txt: "Mantén o baja la carga", cls: "tag keep", reason: "Marcaste bajón en el último registro. Comprueba cómo te sientes antes de subir." };
-  if (last.historicalBilateral) return { txt: "Registra una serie unilateral", cls: "tag keep", reason: "La última referencia viene del registro bilateral convertido a la escala unilateral." };
+function recentExerciseRecords(name, split, before, sessions = workouts) {
+  const first = trainingDateOffset(before, -56);
+  return sessions.filter(s => s.split === split && s.date >= first && s.date < before)
+    .slice().sort((a, b) => b.date.localeCompare(a.date)).flatMap(session => {
+      const exercise = session.exercises.findLast(record => canonicalExerciseName(record.name) === name);
+      return exercise ? [{ ...calibratedPlateLoad(exercise), date: session.date }] : [];
+    }).slice(0, 8);
+}
+
+function exerciseSetup(exercise) {
+  return exerciseMetadataNotes(exercise).split(" | ")[0].split(" · RIR ")[0].trim()
+    .replace(/^RIR\s*[0-5]$/i, "");
+}
+
+function exerciseRest(exercise) {
+  const setting = exerciseMetadataNotes(exercise).split(" | ").find(value => /^\d:\d{2} min$/.test(value));
+  return restSeconds(setting || "");
+}
+
+function matchingExerciseContext(before, after) {
+  const a = readWorkoutPosition(before), b = readWorkoutPosition(after);
+  const restA = exerciseRest(before), restB = exerciseRest(after);
+  return before.unit === after.unit && exerciseSetup(before) === exerciseSetup(after) &&
+    Boolean(before.historicalBilateral) === Boolean(after.historicalBilateral) &&
+    ((a === null && b === null) || (a !== null && b !== null && Math.abs(a - b) <= 1)) &&
+    (!restA || !restB || Math.abs(restA - restB) <= 30);
+}
+
+function usableExerciseRecord(record) {
+  const weight = Number(record.weight);
+  return ["kg", "lbs"].includes(record.unit) && Number.isFinite(weight) && weight > 0 &&
+    effectiveReps(record.reps).some(rep => rep > 0) && !record.historicalBilateral;
+}
+
+function getAdvice(last, increment, targetRir, plan, context = {}) {
+  const { min, max, series } = plan;
+  const result = (txt, reason, kind = "keep", recommendedWeight) => ({
+    txt, reason, cls: "tag " + kind, recommendedWeight
+  });
+  if (!last) return result("Registra una referencia", `Empieza con ${series} series de ${min}–${max} a RIR ${targetRir}. Elige una carga que permita repetir la técnica.`);
+  if (last.status === "❎" || context.status === "❎") {
+    return result("Revisa la molestia", "Evita aumentar la carga si el movimiento provoca molestias.", "err");
+  }
+  if (last.historicalBilateral) return result("Registra una serie unilateral", "La referencia se convirtió desde un registro bilateral.");
+  if (!usableExerciseRecord(last)) return result("Completa la referencia", "Registra carga y repeticiones efectivas para orientar la progresión.");
+  if (context.setup && exerciseSetup(last) && context.setup !== exerciseSetup(last)) {
+    return result("Registra el ajuste actual", "Cambió la modalidad o la configuración de la máquina. Usa esta sesión como referencia.");
+  }
+  if (context.unit && context.unit !== last.unit) {
+    return result("Confirma la unidad", `La referencia se registró en ${last.unit}. Mantén la misma unidad para comparar la carga.`);
+  }
+  const position = readWorkoutPosition(last);
+  if (position && context.position && Math.abs(position - context.position) > 1) {
+    return result("Cambia el contexto de la serie", `Antes fue el ejercicio ${position} y ahora es el ${context.position}. Evalúa la carga con el orden actual.`);
+  }
+  const previousRest = exerciseRest(last);
+  if (previousRest && context.rest && Math.abs(previousRest - context.rest) > 30) {
+    return result("Confirma con el descanso actual", "Cambió el tiempo de descanso programado. Establece primero una referencia con ese ajuste.");
+  }
+  if (last.status === "📉" || context.status === "📉") return result("Repite la referencia", "Marcaste un bajón. Repite en condiciones parecidas antes de aumentar.");
   const reps = effectiveReps(last.reps);
   const rir = exerciseRir(last);
-  if (!reps.length || !Number.isFinite(Number(last.weight))) {
-    return { txt: "Completa el registro", cls: "tag keep", reason: "Faltan datos de las series efectivas para sugerir una progresión." };
+  const sameLoad = (context.history || []).filter(record => usableExerciseRecord(record) &&
+    record.status !== "❎" && record.status !== "📉" && Number(record.weight) === Number(last.weight) &&
+    effectiveReps(record.reps).length === reps.length && matchingExerciseContext(record, last));
+  const trend = rir === null || !position ? [] : sameLoad.filter(record => exerciseRir(record) === rir).slice(0, 3);
+  const totals = trend.map(record => effectiveReps(record.reps).reduce((sum, rep) => sum + rep, 0)).reverse();
+  if (totals.length === 3 && totals[0] > totals[1] && totals[1] > totals[2]) {
+    return result("Revisa la recuperación", "Las repeticiones bajaron en dos comparaciones a igual carga, series y RIR. Revisa descanso, sueño y alimentación antes de añadir carga o series.");
+  }
+  if (reps.length < series) {
+    return result("Completa las series previstas", `Tienes ${reps.length} de ${series} series en la referencia. Elige una carga que permita ${min}–${max} reps por serie a RIR ${targetRir}.`);
   }
   if (Math.min(...reps) < min || (rir !== null && rir < targetRir)) {
-    return { txt: "Mantén o baja la carga", cls: "tag keep", reason: `Busca al menos ${min} repeticiones en cada serie a RIR ${targetRir} antes de subir.` };
+    const drop = reps.length > 1 && reps[0] >= min && (reps[0] - Math.min(...reps.slice(1))) / reps[0] >= .3;
+    return result("Ajusta para entrar en el rango", drop
+      ? `La caída entre series fue marcada. Prueba 30–60 s más de descanso y, si sigues debajo de ${min} reps a RIR ${targetRir}, usa menos carga.`
+      : `Busca ${min}–${max} repeticiones por serie a RIR ${targetRir}. Reduce la carga si la necesitas para sostener el rango y el esfuerzo.`);
   }
   if (reps.every(rep => rep >= max)) {
-    if (rir === null) return { txt: "Repite y registra el RIR", cls: "tag keep", reason: `Llegaste a ${max} en todas las series. Falta confirmar el esfuerzo de esa carga.` };
-    const reason = `Alcanzaste ${max} repeticiones en todas las series a RIR ${rir}.`;
-    if (!Number.isFinite(increment) || increment <= 0) {
-      return { txt: "Usa el menor salto de la máquina", cls: "tag up", reason: `${reason} Configura el incremento en Ajustes para ver la carga sugerida.` };
+    if (rir === null) return result("Repite y registra el RIR", "Alcanzaste el tope de repeticiones. Registra el RIR de la última serie efectiva para decidir sobre la carga.");
+    if (!position) return result("Registra el orden al completar", "Marca el ejercicio al terminar para confirmar el tope de reps con un orden comparable.");
+    const prior = sameLoad.find(record => record.date < last.date);
+    const priorRir = prior && exerciseRir(prior);
+    if (!prior || priorRir == null || priorRir < targetRir || !effectiveReps(prior.reps).every(rep => rep >= max)) {
+      return result("Confirma el tope una vez más", `Repite ${max} reps en todas las series a RIR ${targetRir} o más en una sesión comparable.`);
+    }
+    if (!Number.isFinite(increment) || increment <= 0) return result("Registra el salto de tu máquina", "Confirmaste el tope en dos sesiones comparables. Indica el incremento mínimo en Ajustes.");
+    const jump = increment / Number(last.weight);
+    if (jump > .10 && (Math.min(...reps) < max + 2 || Math.min(...effectiveReps(prior.reps)) < max + 2)) {
+      return result("Gana margen antes de subir", `El salto de la máquina supera el 10 %. Confirma ${max + 2} reps por serie en dos sesiones similares antes de probarlo.`);
     }
     const next = +(Number(last.weight) + increment).toFixed(2);
     const display = value => value.toLocaleString("es-MX", { maximumFractionDigits: 2 });
-    return { txt: `Prueba ${display(next)} ${last.unit}`, cls: "tag up", reason: `${reason} Incremento de ${display(increment)} ${last.unit}.`, recommendedWeight: next };
+    return result(`Prueba ${display(next)} ${last.unit}`, `Confirmaste el tope en dos sesiones comparables. Si con el nuevo peso bajas de ${min} reps a RIR ${targetRir}, vuelve a la carga anterior.`, "up", next);
   }
-  const series = reps.lastIndexOf(Math.min(...reps)) + 1;
-  return { txt: `Mantén la carga · +1 rep en serie ${series}`, cls: "tag keep", reason: `Aún quedan series por debajo de ${max}. Busca la repetición extra si puedes mantener RIR ${targetRir}.` };
+  if (totals.length === 3 && totals[0] === totals[1] && totals[1] === totals[2] &&
+      trend[2].date <= trainingDateOffset(last.date, -14)) {
+    return result("Revisa 3 sesiones sin avance", "Comprueba técnica, esfuerzo, descanso, sueño y alimentación. Consulta tus series semanales antes de sumar volumen.");
+  }
+  const weakest = reps.lastIndexOf(Math.min(...reps)) + 1;
+  return result(`Mantén la carga · +1 rep en serie ${weakest}`, `Inténtalo si se mantiene la técnica y el RIR ${targetRir}. Objetivo por serie: ${min}–${max} reps.`);
 }
 
 function loadStepKey(name, unit) {
   return JSON.stringify([canonicalExerciseName(name), unit]);
 }
 
-function refreshExerciseAdvice(card, last = findLastEx(card.dataset.name, document.getElementById("gDate").value)) {
+function refreshExerciseAdvice(card, last, history) {
+  const date = document.getElementById("gDate").value || localToday();
+  history ??= recentExerciseRecords(card.dataset.name, curSplit, date);
+  if (last === undefined) last = history[0] || null;
   const steps = JSON.parse(localStorage.getItem(LOAD_STEPS_KEY) || "{}");
   const unit = last?.unit || card.dataset.unit;
   const step = card.querySelector(".i-step");
   step.value = steps[loadStepKey(card.dataset.name, unit)] || "";
   step.setAttribute("aria-label", `Incremento mínimo disponible en ${unit}`);
   card.querySelector(".step-unit").textContent = unit;
-  const target = Number(card.querySelector(".i-rir").value.split(" ").at(-1)) || 0;
-  const advice = getAdvice(last, Number(step.value), target);
-  if (advice.recommendedWeight !== undefined && last.unit === card.dataset.unit) {
-    ensureWeightOption(card.querySelector(".i-w"), advice.recommendedWeight);
-  }
+  const target = Number(document.getElementById("gRir").value.split(" ").at(-1)) || 0;
+  const order = completionOrder(card);
+  const plan = { ...exercisePlan(card.dataset.name), series: Number(card.querySelector(".i-series").value) };
+  const advice = getAdvice(last, Number(step.value), target, plan, {
+    history, unit: card.dataset.unit, status: card.dataset.status,
+    setup: [card.querySelector(".i-mode").value, card.querySelector(".i-setup").value].join(" · "),
+    rest: restSeconds(card.querySelector(".i-rest").value),
+    position: Number.isFinite(order) ? workoutOrderOffset(date) + order : null
+  });
+  if (advice.recommendedWeight !== undefined) ensureWeightOption(card.querySelector(".i-w"), advice.recommendedWeight);
   const tag = card.querySelector(".advice-tag");
   tag.className = advice.cls + " advice-tag";
   tag.textContent = advice.txt;
@@ -1705,7 +1816,7 @@ function refreshExerciseAdvice(card, last = findLastEx(card.dataset.name, docume
 function saveLoadStep(input) {
   if (!input.validity.valid) return;
   const card = input.closest(".ex-card");
-  const last = findLastEx(card.dataset.name, document.getElementById("gDate").value);
+  const last = recentExerciseRecords(card.dataset.name, curSplit, document.getElementById("gDate").value || localToday())[0];
   const key = loadStepKey(card.dataset.name, last?.unit || card.dataset.unit);
   const steps = JSON.parse(localStorage.getItem(LOAD_STEPS_KEY) || "{}");
   if (input.value) steps[key] = input.valueAsNumber;
@@ -1728,16 +1839,14 @@ function changeSplit(s) {
   document.getElementById("bSup").classList.toggle("active", s === "Superior");
   document.getElementById("bInf").classList.toggle("active", s === "Inferior");
   document.getElementById("bCore").classList.toggle("active", s === "Core");
-  document.getElementById("gRest").value = s === "Superior" ? "2:00 min" : "1:30 min";
+  document.getElementById("gRest").value = s === "Core" ? "1:30 min" : "";
   renderExList();
 }
 
-function syncSessionRirRest() {
-  const rirVal = document.getElementById("gRir").value;
+function syncSessionRirRest(updateRest = false) {
   const restVal = document.getElementById("gRest").value;
   document.querySelectorAll("#exList .ex-card").forEach(c => {
-    c.querySelector(".i-rir").value = rirVal;
-    c.querySelector(".i-rest").value = restVal;
+    if (updateRest) c.querySelector(".i-rest").value = restVal || exercisePlan(c.dataset.name).rest;
     refreshExerciseAdvice(c);
   });
   saveWorkoutDraft(true);
@@ -1924,7 +2033,7 @@ function handleWorkoutChange(event) {
     if (input.value !== "" && input.dataset.recorded !== "true") startRestTimer(card, reps.indexOf(input) + 1);
     input.dataset.recorded = String(input.value !== "");
   }
-  if (input.classList.contains("i-rir")) refreshExerciseAdvice(card);
+  if (["i-series", "i-rest", "i-mode", "i-setup"].some(field => input.classList.contains(field))) refreshExerciseAdvice(card);
   if (card.dataset.completed === "true" && reps.some(el => el.value === "")) {
     card.dataset.completed = "false";
     delete card.dataset.completionOrder;
@@ -1951,6 +2060,7 @@ function toggleExerciseCompleted(button, event) {
     delete card.dataset.completionOrder;
   }
   sortExerciseCards();
+  refreshExerciseAdvice(card);
   saveWorkoutDraft(true);
 }
 
@@ -1974,6 +2084,7 @@ function renderExList() {
     return renderCoreSession();
   }
   coreDraft = null;
+  if (!draft) document.getElementById("gRest").value = "";
   document.getElementById("extraExercise").innerHTML = optionsHTML(TEMPLATES[curSplit].map(t => t[0]), "");
   if (draft) {
     document.getElementById("gRir").value = draft.rir;
@@ -2013,7 +2124,9 @@ function renderExList() {
       box.appendChild(makeExCard(...chestPress));
     }
   } else {
-    TEMPLATES[curSplit].forEach(t => box.appendChild(makeExCard(...t)));
+    const suggestedOrder = Object.keys(HYPERTROPHY_PLAN);
+    TEMPLATES[curSplit].slice().sort((a, b) => suggestedOrder.indexOf(a[0]) - suggestedOrder.indexOf(b[0]))
+      .forEach(t => box.appendChild(makeExCard(...t)));
     if (box.firstElementChild) box.firstElementChild.open = true;
   }
   sortExerciseCards();
@@ -2160,14 +2273,15 @@ function renderRepSelectors(card) {
 }
 
 function makeExCard(name, defU, setup, warn) {
-  const last = findLastEx(name, document.getElementById("gDate").value);
-  const w = last ? last.weight : 25;
+  const date = document.getElementById("gDate").value || localToday();
+  const history = recentExerciseRecords(name, curSplit, date);
+  const last = history[0] || null;
+  const plan = exercisePlan(name);
+  const w = Number(last?.weight) > 0 ? Number(last.weight) : 25;
   const u = last ? last.unit : defU;
-  const lastSeries = effectiveReps(last?.reps).length || 3;
   const note = last ? readExerciseNote(last) : "";
   const canCopyLoad = last && Number.isFinite(Number(last.weight)) && Number(last.weight) > 0 && ["kg", "lbs"].includes(last.unit);
-  const defRir = document.getElementById("gRir")?.value || "RIR 2";
-  const defRest = document.getElementById("gRest")?.value || (curSplit === "Superior" ? "2:00 min" : "1:30 min");
+  const defRest = document.getElementById("gRest").value || plan.rest;
 
   const div = document.createElement("details");
   div.className = "ex-card";
@@ -2207,7 +2321,8 @@ function makeExCard(name, defU, setup, warn) {
       </div>
       <div>
         <label>Series efectivas</label>
-        <select class="i-series" aria-label="Número de series efectivas" onchange="renderRepSelectors(this.closest('.ex-card'))">${optionsHTML([1, 2, 3, 4, 5, 6], Math.min(6, lastSeries))}</select>
+        <select class="i-series" aria-label="Número de series efectivas" onchange="renderRepSelectors(this.closest('.ex-card'))">${optionsHTML([1, 2, 3, 4, 5, 6], plan.series)}</select>
+        <span class="sub">Objetivo: ${plan.min}–${plan.max} reps por serie</span>
       </div>
     </div>
     <div class="warmup-row"><b>Serie 0 · Aproximación</b><div class="row2">
@@ -2217,8 +2332,8 @@ function makeExCard(name, defU, setup, warn) {
     <div class="rep-selectors row2" style="margin-bottom:10px;"></div>
     <details class="advanced"><summary>Ajustes · RIR, descanso y carga</summary><div class="row2" style="margin-bottom:6px;">
       <div>
-        <label>RIR</label>
-        <select class="i-rir" aria-label="RIR del ejercicio">${optionsHTML(RIR_OPTIONS, defRir)}</select>
+        <label>RIR de la última serie</label>
+        <select class="i-rir" aria-label="RIR de la última serie efectiva"><option value="">Sin registrar</option>${optionsHTML(RIR_OPTIONS, "")}</select>
       </div>
       <div>
         <label>Descanso</label>
@@ -2249,7 +2364,7 @@ function makeExCard(name, defU, setup, warn) {
     </div></div>
   `;
   renderRepSelectors(div);
-  refreshExerciseAdvice(div, last);
+  refreshExerciseAdvice(div, last, history);
   renderExerciseCurrent(div);
   if (canCopyLoad) div.querySelector(".copy-load").onclick = () => copyPreviousLoad(div, last);
   return div;
@@ -2302,6 +2417,7 @@ function setSt(btn, st) {
   c.dataset.status = st;
   c.querySelectorAll(".st-btn").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
+  refreshExerciseAdvice(c);
   saveWorkoutDraft(true);
 }
 function addExtraEx() {
@@ -2317,7 +2433,7 @@ function saveWorkout() {
   const sessionRir = document.getElementById("gRir").value.trim();
   const sessionRest = document.getElementById("gRest").value.trim();
   const rawNotes = document.getElementById("gNotes").value.trim();
-  const sessionNotes = [sessionRir, `Descanso ${sessionRest}`, rawNotes].filter(Boolean).join(" · ");
+  const sessionNotes = [`Objetivo (${sessionRir})`, sessionRest ? `Descanso ${sessionRest}` : "", rawNotes].filter(Boolean).join(" · ");
 
   const exercises = [];
   const offset = workoutOrderOffset(date);
@@ -2808,10 +2924,9 @@ function compareExerciseSessions(previous, current) {
   if (!previous || !current) return "";
   const before = calibratedPlateLoad(previous), after = calibratedPlateLoad(current);
   const a = effectiveReps(before.reps), b = effectiveReps(after.reps);
-  const setup = exercise => String(exercise.notes || "").split(" | ")[0].split(" · RIR ")[0].trim();
-  if (!a.length || a.length !== b.length || before.unit !== after.unit ||
-      before.historicalBilateral !== after.historicalBilateral || exerciseRir(before) !== exerciseRir(after) ||
-      setup(before) !== setup(after)) return "";
+  if (!usableExerciseRecord(before) || !usableExerciseRecord(after) || a.length !== b.length ||
+      exerciseRir(before) !== exerciseRir(after) || !matchingExerciseContext(before, after) ||
+      [before.status, after.status].some(status => status === "❎" || status === "📉")) return "";
   const loadDifference = +(Number(after.weight) - Number(before.weight)).toFixed(2);
   const repDifference = b.reduce((sum, reps, index) => sum + reps - a[index], 0);
   if (loadDifference === 0 && repDifference > 0) {
@@ -2826,24 +2941,29 @@ function compareExerciseSessions(previous, current) {
 function exerciseHistoryHTML(history) {
   const recent = history.filter(exercise => effectiveReps(exercise.reps).length).slice(-6);
   if (!recent.length) return "";
-  const change = compareExerciseSessions(recent.at(-2), recent.at(-1));
+  const current = recent.at(-1);
+  const change = compareExerciseSessions(recent.at(-2), current);
+  const context = [readWorkoutPosition(current) ? "" : "orden", exerciseRir(current) === null ? "RIR" : ""].filter(Boolean).join(" ni ");
   return `<div class="exercise-history">
     <h3>Series efectivas recientes</h3>
-    ${change ? `<p class="tag up">${escapeOption(change)}</p>` : ""}
+    ${change ? `<p class="tag up">${escapeOption(change)}</p>${context ? `<p class="sub">Datos faltantes en la comparación: ${context}.</p>` : ""}` : ""}
     <ul>${recent.reverse().map(exercise => {
       const record = calibratedPlateLoad(exercise);
       const rir = exerciseRir(record);
       const note = readExerciseNote(record);
       const date = new Date(record.date + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short" });
       return `<li><time class="sub" datetime="${escapeOption(record.date)}">${escapeOption(date)}</time>
-        <div class="history-entry"><span>${escapeOption(record.weight)} ${escapeOption(record.unit)} · ${effectiveReps(record.reps).join(" / ")} reps${rir === null ? "" : ` · RIR ${rir}`}${record.historicalBilateral ? " · convertido" : ""}</span>${note ? `<p class="sub exercise-note">${escapeOption(note)}</p>` : ""}</div></li>`;
+        <div class="history-entry"><span>${escapeOption(record.weight)} ${escapeOption(record.unit)} · ${effectiveReps(record.reps).join(" / ")} reps${rir === null ? "" : ` · RIR ${rir}`}${record.historicalBilateral ? " · convertido" : ""}${readWorkoutPosition(record) ? ` · Orden ${readWorkoutPosition(record)}` : ""}</span>${note ? `<p class="sub exercise-note">${escapeOption(note)}</p>` : ""}</div></li>`;
     }).join("")}</ul>
   </div>`;
 }
 
 function renderProgressAndRanks() {
   renderRankShowcase();
-  if (document.getElementById("v-prog").classList.contains("active")) renderTrainingWeek();
+  if (document.getElementById("v-prog").classList.contains("active")) {
+    renderTrainingWeek();
+    renderMuscleVolume();
+  }
 
   const bw = (weights[weights.length - 1] || { weight: 65 }).weight;
   document.getElementById("rankWeightNote").textContent =
@@ -2897,7 +3017,7 @@ function renderProgressAndRanks() {
 
       let extraNote = "";
       if (canon === "Jalón de tríceps unilateral en polea") {
-        kg = normalizeTricepsUnilateralKg(canon, kg);
+        kg = exercisePlateKg(e);
         extraNote = " · Doble polea 2:1 (Unilateral)";
       } else if (canon === "Levantamiento horizontal hombros unilateral en polea") {
         extraNote = " · Doble polea 2:1 (Unilateral)";
@@ -3896,6 +4016,65 @@ function trainingWeekModel(sessions, plan, start, today) {
   return { start, end, days, planned, recorded, completed: planned - totalSessions(remaining), nextSplit, remaining };
 }
 
+function muscleVolume(sessions, start, end) {
+  const totals = {};
+  const performed = new Set();
+  let uncertainEffort = 0;
+  for (const session of sessions) {
+    if (!session.date || session.date < start || session.date > end || session.split === "Core") continue;
+    for (const exercise of session.exercises) {
+      const name = canonicalExerciseName(exercise.name);
+      const muscles = HYPERTROPHY_PLAN[name]?.[4] || HISTORICAL_MUSCLES[name];
+      const series = effectiveReps(exercise.reps).filter(rep => rep > 0).length;
+      if (!muscles || !series || exercise.status === "❎") continue;
+      const key = JSON.stringify([session.date, session.split, name]);
+      if (performed.has(key)) continue;
+      performed.add(key);
+      if (exerciseRir(exercise) === null) uncertainEffort += series;
+      for (const [muscle, contribution] of Object.entries(muscles)) {
+        const item = totals[muscle] ??= { direct: 0, indirect: 0 };
+        if (contribution === 1) item.direct += series;
+        else item.indirect += series * contribution;
+      }
+    }
+  }
+  return { totals, uncertainEffort };
+}
+
+function plannedMuscleVolume() {
+  const totals = {};
+  for (const [series, , , , muscles] of Object.values(HYPERTROPHY_PLAN)) {
+    for (const [muscle, contribution] of Object.entries(muscles)) {
+      totals[muscle] = (totals[muscle] || 0) + 2 * series * contribution;
+    }
+  }
+  return totals;
+}
+
+function renderMuscleVolume(today = localToday()) {
+  const planned = plannedMuscleVolume();
+  const current = muscleVolume(workouts, trainingDateOffset(today, -6), today);
+  const previous = muscleVolume(workouts, trainingDateOffset(today, -13), trainingDateOffset(today, -7));
+  const format = value => value.toLocaleString("es-MX");
+  const total = row => (row?.direct || 0) + (row?.indirect || 0);
+  document.getElementById("muscleVolume").innerHTML = `
+    <p class="sub">Últimos 7 días frente a los 7 anteriores. Cada serie directa suma 1 y el trabajo secundario suma 0.5. La serie 0 y el circuito de core en segundos se excluyen.</p>
+    <table class="muscle-volume-table" aria-label="Series por músculo en dos periodos de siete días">
+      <thead><tr><th scope="col">Músculo</th><th scope="col">Directas</th><th scope="col">Indirectas</th><th scope="col">Antes¹</th><th scope="col">Plan¹</th></tr></thead>
+      <tbody>${Object.entries(planned).map(([muscle, value]) => {
+        const item = current.totals[muscle];
+        return `<tr><th scope="row">${muscle}</th><td>${format(item?.direct || 0)}</td><td>${format(item?.indirect || 0)}</td>
+          <td>${format(total(previous.totals[muscle]))}</td><td>${format(value)}</td></tr>`;
+      }).join("")}</tbody>
+    </table>
+    <p class="sub">¹ Series equivalentes. El plan estima dos sesiones de Superior y dos de Inferior por semana.
+      ${current.uncertainEffort ? `Hay ${current.uncertainEffort} series recientes con esfuerzo sin confirmar (sin RIR).` : ""}
+      El volumen y el rendimiento orientan los ajustes. El tamaño muscular requiere mediciones adicionales.</p>
+    <details class="advanced"><summary>Cuándo ajustar las series</summary>
+      <p class="sub muscle-volume-summary">Mantén el volumen mientras mejores en condiciones parecidas. Si un músculo prioritario lleva varias semanas sin avanzar, cumples el plan y te recuperas bien, prueba añadir una serie directa en cada una de sus dos sesiones semanales. Si el rendimiento cae en varias sesiones, revisa primero el descanso, el esfuerzo y la alimentación.</p>
+    </details>`;
+}
+
 function currentTrainingWeek(today = localToday()) {
   const start = trainingWeekStart(today);
   return trainingWeekModel(workouts, readTrainingPlans()[start], start, today);
@@ -3913,7 +4092,10 @@ function latestTrainingImprovement(sessions, from, to) {
       const last = previous.get(key);
       if (session.date >= from && last && last.date < session.date && exercise.status !== "❎") {
         const change = compareExerciseSessions(last.exercise, exercise);
-        if (change) improvement = { name, change, date: session.date };
+        if (change) improvement = {
+          name, change, date: session.date,
+          fullContext: readWorkoutPosition(exercise) !== null && exerciseRir(exercise) !== null
+        };
       }
       previous.set(key, { exercise, date: session.date });
     }
@@ -3957,7 +4139,7 @@ function renderTrainingWeek() {
   let highlight = week.recorded ? `${week.recorded} ${week.recorded === 1 ? "sesión registrada" : "sesiones registradas"} esta semana.`
     : "Todavía no hay sesiones de entrenamiento registradas.";
   if (complete) highlight = "Cumpliste todas las sesiones de tu plan.";
-  else if (improvement) highlight = `Mejoraste en ${improvement.name.toLowerCase()}. ${improvement.change}.`;
+  else if (improvement) highlight = `${improvement.name}. ${improvement.change}.${improvement.fullContext ? "" : " Falta el orden o el RIR en el historial."}`;
   else if (weightReview?.status === "within") highlight = "Tu tendencia de peso de los últimos 7 días va dentro del ritmo objetivo.";
   const day = week.days.find(item => item.date === today);
   let next = "Elige tus días de entrenamiento y descanso.";
@@ -3993,6 +4175,11 @@ function openTrainingPlan() {
       <select id="trainingPlanDay${index}"><option value="">Sin plan</option>${optionsHTML([...TRAINING_SPLITS, "Descanso"], plans[start]?.[index])}</select></div>`;
   }).join("");
   document.getElementById("trainingPlanDialog").showModal();
+}
+
+function useHypertrophyWeek() {
+  const days = ["Superior", "Inferior", "Descanso", "Superior", "Inferior", "Descanso", "Descanso"];
+  days.forEach((value, day) => { document.getElementById(`trainingPlanDay${day}`).value = value; });
 }
 
 function copyPreviousTrainingPlan() {
@@ -4112,6 +4299,7 @@ function renderProgressCharts() {
   renderDailyNutritionChart();
   renderWeeklyReview();
   renderTrainingWeek();
+  renderMuscleVolume();
 }
 function goTab(name) {
   document.querySelectorAll(".view").forEach(view=>view.classList.toggle('active',view.id==='v-'+name));
@@ -4144,7 +4332,7 @@ window.onload = () => {
     localStorage.removeItem(REST_TIMER_KEY);
   }
   document.getElementById("gRir").innerHTML = optionsHTML(RIR_OPTIONS, "RIR 2");
-  document.getElementById("gRest").innerHTML = optionsHTML(REST_OPTIONS, "2:00 min");
+  document.getElementById("gRest").innerHTML = '<option value="">Según ejercicio</option>' + optionsHTML(REST_OPTIONS, "");
   const t = localToday();
   document.getElementById("gDate").value = t;
   document.getElementById("nDate").value = t;
