@@ -1088,6 +1088,7 @@ function foodQuantityText(item) {
   return `${item.qty} unidad${Number(item.qty) === 1 ? '' : 'es'}`;
 }
 const FOOD_SOURCES = {
+  natureValleyMx: { label: "Nature Valley Protein 40 g · ficha del producto en México", url: "https://www.soriana.com/barra-nature-valley-de-cacahuate-y-chispas-de-chocolate-40-g/11887117.html" },
   carbonaraCrea: { label: "CREA · pasta a la carbonara", url: "https://www.alimentinutrizione.it/tabelle-nutrizionali/PC0037" },
   pestoCrea: { label: "CREA · pasta al pesto genovés", url: "https://www.alimentinutrizione.it/tabelle-nutrizionali/PC0018" },
   bologneseCrea: { label: "CREA · pasta a la boloñesa", url: "https://www.alimentinutrizione.it/tabelle-nutrizionali/PC0017" },
@@ -1314,6 +1315,12 @@ NUT_SNACKS.push({
 
 // Platillos y preparaciones. Valores por 100 g comestibles.
 const PREPARED_FOODS = [
+  ["Barras y colaciones", [
+    ["Barra de granola crujiente por peso", 471, 10.1, 64.4, 19.8, "barrita cereal avena granola crunchy", 30], // FNDDS 53712100
+    ["Barra de granola con fruta y nueces por peso", 502, 13.89, 43.74, 32.28, "barrita cereal granola fruto seco snack", 35], // FNDDS 53713010
+    ["Tortita de arroz inflado", 392, 7.1, 81.1, 4.3, "tortitas rice cake galleta arroz inflado", 10], // FNDDS 54318500
+    ["Chips de pan pita", 457, 11.79, 68.26, 15.2, "tostadas pita chips botana", 30], // FNDDS 54402700
+  ]],
   ["Sándwiches", [
     ["Sándwich de jamón y queso en pan blanco", 213, 14.08, 22.43, 7.46, "sandwiches jamon queso", 140], // FNDDS 27520220
     ["Sándwich de pavo y queso en pan integral", 214, 14.17, 21.56, 7.64, "sandwiches pechuga pavo integral", 145], // FNDDS 27540040
@@ -1379,6 +1386,7 @@ const PREPARED_FOODS = [
     ["Sopa minestrone", 40, 1.71, 7.3, 0.5, "menestra italiana sopa verduras minestron", 245], // FNDDS 75651000
     ["Sopa de miso con tofu", 24, 2.21, 2.3, 0.85, "caldo miso soya sopa japonesa", 240], // FNDDS 41601070
     ["Paella de mariscos", 143, 8.03, 16.44, 4.76, "arroz mariscos paella", 220], // FNDDS 27350020
+    ["Cuscús cocido sencillo", 111, 3.77, 23.11, 0.16, "cuscus couscous semola guarnicion", 150], // FNDDS 56207160
     ["Arroz biryani con pollo", 104, 7.15, 13.55, 2.38, "arroz especiado biriani biryani pollo", 220], // FNDDS 27243100
     ["Risotto al parmesano", 181, 4.1, 26.1, 7.5, "rissoto risoto arroz italiano parmigiana queso parmesano", 280, "Arroz cremoso con parmesano.", "risottoCrea"],
     ["Risotto de champiñones", 146, 3.5, 18.1, 6.81, "rissoto risoto arroz italiano hongos setas funghi", 220, "Referencia con champiñones y shiitake.", "risottoMushroomTbca"],
@@ -1397,6 +1405,9 @@ const PREPARED_FOODS = [
     ["Salsa verde", 38, 1.13, 6.36, 0.89, "salsa tomatillo", 30], // FNDDS 74402350
     ["Aderezo César regular", 542, 2.17, 3.3, 57.85, "aderezo ensalada cesar", 15], // FNDDS 83102000
     ["Hummus natural", 243, 7.35, 14.9, 17.1, "dip garbanzo humus", 30], // FNDDS 41205070
+    ["Falafel frito de garbanzo", 514, 8.28, 28.96, 41.19, "bolitas croquetas garbanzo falafel", 60], // FNDDS 41209000
+    ["Edamame cocido sin vaina", 140, 11.54, 8.63, 7.58, "edamame frijol soya verde", 100, "Pesa solo los granos cocidos."], // FNDDS 41420020
+    ["Plátano macho cocido sin grasa añadida", 122, 1.3, 31.8, 0.35, "platano macho hervido plantain", 120], // FNDDS 71900100
     ["Ensalada griega sin aderezo", 48, 2.75, 4.35, 2.26, "ensalada feta aceitunas pepino", 150], // FNDDS 75146000
   ]],
   ["Pescados y mariscos preparados", [
@@ -1429,6 +1440,10 @@ const PREPARED_FOODS = [
     ["Hot cakes sencillos", 282, 7.41, 35.32, 12.07, "hotcakes pancakes panqueques"], // FNDDS 55101000
     ["Waffle sencillo", 373, 8.7, 41.5, 18.82, "waffles gofre gofres waffle belga", 75], // FNDDS 55201000
     ["Pan de maíz casero", 287, 6.55, 42.87, 9.8, "cornbread pan de elote estilo americano", 65], // FNDDS 52202060
+    ["Bagel sencillo", 264, 10.56, 52.38, 1.32, "bagel pan rosca", 90], // FNDDS 51180010
+    ["Bagel integral", 250, 10.2, 48.89, 1.53, "bagel pan integral trigo entero", 90], // FNDDS 51301750
+    ["Parfait de yogur con fruta", 104, 5.25, 16.08, 2.18, "yogurt fruta copa parfait", 150], // FNDDS 11446000
+    ["Kéfir", 52, 3.59, 7.48, 0.96, "kefir leche fermentada bulgaros", 180], // FNDDS 11115400
     ["Pan francés", 273, 10.36, 32.34, 11.38, "tostada francesa french toast"], // FNDDS 55301000
   ]],
   ["Botanas y postres", [
@@ -1437,6 +1452,7 @@ const PREPARED_FOODS = [
     ["Churros", 419, 6.05, 48.87, 22.21, "churro"], // FNDDS 53520200
     ["Pay de queso", 399, 5.29, 34.82, 26.52, "cheesecake pastel queso"], // FNDDS 53104500
     ["Gelatina de postre regular", 60, 1.22, 14.19, 0, ""], // FNDDS 91501010
+    ["Pudín de chocolate", 142, 2.09, 23.01, 4.6, "pudin pudding chocolate postre", 110], // FNDDS 13230130
     ["Muffin con chispas de chocolate", 402, 5.77, 55.4, 19.04, "muffins magdalena chocolate panque", 75], // FNDDS 52302500
     ["Empanada dulce de fruta", 260, 2.67, 36.96, 11.51, "empanadas dulce fruta panaderia", 80], // FNDDS 53453150
   ]],
@@ -1481,6 +1497,9 @@ const COMMERCIAL_PORTION_LABELS = {
   grams: "100 g", milliliters: "100 ml", pieces: "1 pieza", packages: "1 envase", portions: "1 porción"
 };
 const COMMERCIAL_FOODS = [
+  ["Barras y colaciones", "natureValleyMx", "pieces", [
+    ["Barra Nature Valley Protein de cacahuate y chocolate oscuro", 183.2, 10, 15.6, 11.6, "barrita snack proteina soya crema cacahuate peanut butter dark chocolate 7503015772014", { pieceGrams: 40, note: "Etiqueta mexicana por barra de 40 g. Los 15.6 g de carbohidratos totales incluyen 9.8 g disponibles y 5.8 g de fibra." }],
+  ]],
   ["Subway México", "subwayMx", "pieces", [
     ["de atún", 236, 320, 19, 40, 10, "atun mayonesa"],
     ["de pechuga de pavo", 205, 270, 15, 44, 4, "pavo turkey"],

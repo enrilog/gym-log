@@ -135,3 +135,14 @@ assert.equal(carbonara.source, 'carbonaraCrea');
 assert.equal(context.projectedPortion(carbonara, 200).cal, 490);
 assert.equal(context.projectedPortion(carbonara, 200).carb, 59.2);
 assert.equal(bySearch('pasta italiana').length, 9);
+
+const natureValley = bySearch('nature valley protein')[0];
+assert.equal(natureValley.quantityMode, 'pieces');
+assert.equal(natureValley.pieceGrams, 40);
+assert.deepEqual([natureValley.cal, natureValley.prot, natureValley.carb, natureValley.fat], [183.2, 10, 15.6, 11.6]);
+assert.match(natureValley.note, /9.8 g disponibles y 5.8 g de fibra/);
+assert.deepEqual(JSON.parse(JSON.stringify(context.foodNutritionForPortion(natureValley, 2))),
+  { cal: 366, prot: 20, carb: 31.2, fat: 23.2 });
+assert.equal(bySearch('edamame')[0].quantityMode, 'grams');
+assert.equal(bySearch('cuscus')[0].cal, 111);
+assert.equal(bySearch('bagel integral')[0].name, 'Bagel integral (100 g)');
