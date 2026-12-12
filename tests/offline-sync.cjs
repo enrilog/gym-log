@@ -149,8 +149,8 @@ async function testSync() {
   assert.equal(get().workouts[0].exercises.length, 1);
 
   run(`navigator.onLine = false;
-    const firstRound = [[5], [30], [30], [12, 10], [20], [25]];
-    enqueue({ type: 'workout', payload: coreWorkout(day, [firstRound, firstRound, firstRound], '1:30 min', '') });`);
+    const firstRound = [[19, 5], [30], [30], [12, 10], [20], [25]];
+    enqueue({ type: 'workout', payload: coreWorkout(day, [firstRound, firstRound, firstRound], '1:30 min', '', { seconds: 321, partial: false }) });`);
   assert.equal(run('pendingOperations().length'), 1);
   run('navigator.onLine = true');
   await run('syncWithSheets()');
@@ -160,7 +160,10 @@ async function testSync() {
   const core = synced.find(session => session.split === 'Core');
   assert.equal(core.exercises.length, 6);
   assert.equal(core.exercises[0].unit, 's');
-  assert.equal(core.exercises[0].reps.replace(/^'/, ''), '3 × 5 s, 3 × 5 s, 3 × 5 s');
+  assert.equal(core.exercises[0].reps.replace(/^'/, ''), '5 reps · 19 s totales, 5 reps · 19 s totales, 5 reps · 19 s totales');
+  assert.equal(core.exercises[5].unit, 'reps');
+  assert.equal(core.exercises[5].reps.replace(/^'/, ''), '25 reps, 25 reps, 25 reps');
+  assert.match(core.exercises[0].notes, /\[Tiempo core: 321 s\]/);
   assert.equal(core.exercises[3].reps.replace(/^'/, ''), '12 s izq. / 10 s der., 12 s izq. / 10 s der., 12 s izq. / 10 s der.');
 }
 

@@ -61,10 +61,18 @@
     .workout-actions {display:grid;gap:8px;margin-top:10px;}
     .workout-actions[hidden] {display:none;}
     .core-moves {list-style:none;padding:0;margin:12px 0;}
-    .core-moves li {display:grid;grid-template-columns:minmax(0,1fr) minmax(70px,auto);align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--border);}
-    .core-times {display:flex;gap:8px;}
-    .core-times label {margin:0;}
-    .core-times input {width:72px;}
+    .core-moves li {padding:12px 0;border-top:1px solid var(--border);}
+    .core-saved-moves li {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;}
+    .core-times {display:flex;flex-wrap:wrap;gap:8px;margin-top:8px;}
+    .core-field {flex:1 1 112px;min-width:0;max-width:206px;}
+    .core-field label {margin:0;}
+    .core-field input {width:100%;margin-top:4px;}
+    .core-exercise-actions {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px;}
+    .core-exercise-actions button {min-height:44px;}
+    .core-exercise-actions [hidden] {display:none;}
+    .core-clock {display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:10px 14px;background:var(--input);border-radius:12px;}
+    .core-clock output,.core-exercise-actions output {font-variant-numeric:tabular-nums;font-weight:700;color:var(--accent);}
+    .core-clock output {font-size:1.2rem;}
     .core-record {margin-top:12px;}
     .projection-add {display:grid;grid-template-columns:1fr 1fr;gap:8px;align-items:end;margin-top:8px;}
     .projection-list {list-style:none;padding:0;margin:8px 0;}
@@ -1940,14 +1948,14 @@ function syncSessionRirRest(updateRest = false) {
     if (updateRest) c.querySelector(".i-rest").value = restVal || exercisePlan(c.dataset.name).rest;
     refreshExerciseAdvice(c);
   });
-  renderNextWorkoutRecommendations();
+  if (curSplit !== "Core") renderNextWorkoutRecommendations();
   saveWorkoutDraft(true);
 }
 
 function saveWorkoutDraft(markActivity = false) {
   if (!activeDraftKey) return;
   if (curSplit === "Core") {
-    if (coreDraft || (markActivity && document.getElementById("coreRound"))) saveCoreDraft(markActivity);
+    if (coreDraft) saveCoreDraft(markActivity);
     return;
   }
   const exercises = [...document.querySelectorAll("#exList .ex-card")].map(card => ({
@@ -2170,13 +2178,15 @@ function renderExList() {
   document.getElementById("restPreferenceText").textContent = isCore
     ? "Iniciar descanso entre vueltas" : "Iniciar descanso al registrar cada serie";
   if (isCore) {
-    coreDraft = draft;
+    coreDraft = restoreCoreDraft(draft);
     document.getElementById("gRest").value = draft?.rest || "1:30 min";
     document.getElementById("gNotes").value = draft?.notes || "";
     document.getElementById("nextWorkoutRecommendations").hidden = true;
     return renderCoreSession();
   }
   coreDraft = null;
+  clearInterval(coreClockInterval);
+  coreClockInterval = null;
   if (!draft) document.getElementById("gRest").value = "";
   document.getElementById("extraExercise").innerHTML = optionsHTML(TEMPLATES[curSplit].map(t => t[0]), "");
   if (draft) {
@@ -2227,17 +2237,58 @@ function renderExList() {
 }
 
 const CORE_ROUNDS = 3;
+const CORE_TIMER_MARGIN = 4;
 const CORE_MOVES = [
-  { name: "Superman a mano cambiada", times: [5], label: "s por repetición", repeats: 3 },
-  { name: "Plancha con manos", times: [30], label: "segundos" },
-  { name: "Plancha con codos", times: [30], label: "segundos" },
-  { name: "Plancha inclinada", times: [12, 10], sides: ["Izq. (s)", "Der. (s)"] },
-  { name: "Puente de isquios", times: [""], label: "segundos" },
-  { name: "Puente de glúteos", times: [""], label: "segundos" }
+  { name: "Superman a mano cambiada", fields: ["Segundos totales", "Repeticiones"], timed: [0], kind: "timedReps" },
+  { name: "Plancha con manos", fields: ["Segundos"], timed: [0] },
+  { name: "Plancha con codos", fields: ["Segundos"], timed: [0] },
+  { name: "Plancha inclinada", fields: ["Izq. (s)", "Der. (s)"], timed: [0, 1], kind: "sides" },
+  { name: "Puente de isquios", fields: ["Segundos"], timed: [0] },
+  { name: "Puente de glúteos", fields: ["Repeticiones"], timed: [], kind: "reps" }
 ];
 let coreDraft = null;
+let coreClockInterval = null;
+
+function restoreCoreDraft(draft) {
+  if (!draft || draft.version === 2) return draft;
+  // El borrador anterior precargaba algunos tiempos y usaba otras unidades en dos ejercicios.
+  const previousDefaults = [[], [30], [30], [12, 10], [], []];
+  const times = CORE_MOVES.map((move, index) => {
+    if (move.kind === "timedReps" || move.kind === "reps") return [];
+    return (draft.times?.[index] || []).map((value, field) =>
+      Number(value) === previousDefaults[index][field] ? "" : value);
+  });
+  return { ...draft, version: 2, times };
+}
+
+function coreElapsedSeconds(startedAt, now = Date.now()) {
+  return Math.max(0, Math.floor((now - startedAt) / 1000));
+}
+
+function coreExerciseSeconds(startedAt, now = Date.now()) {
+  return Math.max(0, Math.round((now - startedAt) / 1000) - CORE_TIMER_MARGIN);
+}
+
+function coreClockText(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function coreDurationFromWorkout(session) {
+  for (const notes of [session.sessionNotes, ...session.exercises.map(exercise => exercise.notes)]) {
+    const match = String(notes || "").match(/\[Tiempo core( parcial)?: (\d+) s\]/);
+    if (match) return { seconds: Number(match[2]), partial: Boolean(match[1]) };
+  }
+  return null;
+}
+
+function coreClockHTML(seconds, partial = false) {
+  return `<div class="core-clock"><strong>${partial ? "Tiempo desde que reanudaste" : "Tiempo de sesión"}</strong>
+    <output id="coreSessionClock" aria-label="Tiempo transcurrido en la sesión de core" aria-live="off">${coreClockText(seconds)}</output></div>`;
+}
 
 function renderCoreSession() {
+  clearInterval(coreClockInterval);
+  coreClockInterval = null;
   const date = document.getElementById("gDate").value;
   const saved = workouts.find(session => session.split === "Core" && session.date === date);
   const rounds = coreDraft?.rounds || [];
@@ -2245,39 +2296,58 @@ function renderCoreSession() {
   document.getElementById("workoutProgress").textContent = saved && !coreDraft
     ? "Sesión de core guardada" : `${rounds.length} de ${CORE_ROUNDS} series completadas`;
   if (saved && !coreDraft) {
-    box.innerHTML = `<div class="card"><h2 class="sec-t">Core en casa</h2><ol class="core-moves">
-      ${CORE_MOVES.map(move => {
+    const duration = coreDurationFromWorkout(saved);
+    box.innerHTML = `<div class="card"><h2 class="sec-t">Core en casa</h2>
+      ${duration ? coreClockHTML(duration.seconds, duration.partial) : ""}
+      <ol class="core-moves core-saved-moves">${CORE_MOVES.map(move => {
         const record = saved.exercises.find(exercise => exercise.name === move.name);
         return record ? `<li><strong>${move.name}</strong><span>${escapeOption(record.reps)}</span></li>` : "";
       }).join("")}</ol></div>`;
     return;
   }
-  const fields = rounds.length < CORE_ROUNDS ? `<form id="coreRound" onsubmit="completeCoreRound(event)">
-    <h3 class="sec-t">Serie ${rounds.length + 1} de ${CORE_ROUNDS}</h3>
-    <ol class="core-moves">${CORE_MOVES.map((move, index) => `<li>
-      <div><strong>${move.name}</strong>${move.repeats ? `<p class="sub">${move.repeats} repeticiones</p>` : ""}</div>
-      <div class="core-times">${move.times.map((time, field) => `<label>${move.sides?.[field] || move.label}
-        <input type="number" min="1" step="1" required inputmode="numeric"
-          aria-label="${move.name}, ${move.sides?.[field] || move.label}"
-          data-core-move="${index}" value="${escapeOption(coreDraft?.times?.[index]?.[field] ?? time)}"
-          oninput="saveWorkoutDraft(true)" /></label>`).join("")}</div></li>`).join("")}</ol>
-    <button type="submit" class="btn">Completar serie ${rounds.length + 1}</button></form>`
-    : '<button type="button" class="btn" onclick="saveCoreWorkout()">Guardar sesión de core</button>';
+
+  let fields;
+  if (rounds.length === CORE_ROUNDS) {
+    fields = '<button type="button" class="btn" onclick="saveCoreWorkout()">Guardar sesión de core</button>';
+  } else if (!coreDraft?.startedAt) {
+    fields = `<button type="button" class="btn" onclick="startCoreSession()">${coreDraft?.updatedAt ? "Reanudar sesión de core" : "Iniciar sesión de core"}</button>`;
+  } else {
+    fields = `<form id="coreRound" onsubmit="completeCoreRound(event)">
+      <h3 class="sec-t">Serie ${rounds.length + 1} de ${CORE_ROUNDS}</h3>
+      <ol class="core-moves">${CORE_MOVES.map((move, index) => `<li>
+        <strong>${move.name}</strong>
+        <div class="core-times">${move.fields.map((label, field) => `<div class="core-field">
+          <label for="coreInput-${index}-${field}">${label}</label>
+          <input id="coreInput-${index}-${field}" type="number" min="1" step="1" required inputmode="numeric"
+            aria-label="${move.name}, ${label}" data-core-move="${index}" data-core-field="${field}"
+            value="${escapeOption(coreDraft.times?.[index]?.[field] ?? "")}" oninput="saveWorkoutDraft(true)" />
+          ${move.timed.includes(field) ? `<div class="core-exercise-actions">
+            <button type="button" class="pill" data-core-timer="${index}-${field}" onclick="toggleCoreExerciseTimer(${index}, ${field})"
+              aria-label="Iniciar ${move.name}, ${label}">Iniciar</button>
+            <output id="coreExerciseClock-${index}-${field}" aria-live="off" hidden></output>
+          </div>` : ""}
+        </div>`).join("")}</div></li>`).join("")}</ol>
+      <button id="finishCoreRoundButton" type="submit" class="btn">Completar serie ${rounds.length + 1}</button></form>`;
+  }
   box.innerHTML = `<div class="card"><h2 class="sec-t">Circuito en casa</h2>
-    <p class="sub">Haz los seis ejercicios en orden. Cada vuelta cuenta como una serie. Descansa entre vueltas.</p>
+    ${coreDraft?.startedAt ? coreClockHTML(coreElapsedSeconds(coreDraft.startedAt, coreDraft.finishedAt || Date.now()), coreDraft.partialTiming) : ""}
+    <p class="sub">El tiempo de sesión incluye los descansos entre series. En cada ejercicio cronometrado se descuentan ${CORE_TIMER_MARGIN} s por colocarte y finalizar.</p>
     <div class="core-record">${fields}</div></div>`;
+  refreshCoreClocks();
 }
 
 function coreTimes() {
   const times = CORE_MOVES.map(() => []);
   document.querySelectorAll("#coreSession [data-core-move]").forEach(input => {
-    times[Number(input.dataset.coreMove)].push(input.value);
+    times[Number(input.dataset.coreMove)][Number(input.dataset.coreField)] = input.value;
   });
   return times;
 }
 
-function saveCoreDraft(markActivity, rounds = coreDraft?.rounds || [], times = coreTimes()) {
-  const draft = { rounds, times, updatedAt: markActivity ? Date.now() : coreDraft?.updatedAt,
+function saveCoreDraft(markActivity, changes = {}) {
+  const times = document.getElementById("coreRound") ? coreTimes() : coreDraft?.times || [];
+  const draft = { version: 2, rounds: [], ...coreDraft, times, ...changes,
+    updatedAt: markActivity ? Date.now() : coreDraft?.updatedAt,
     rest: document.getElementById("gRest").value, notes: document.getElementById("gNotes").value };
   try {
     localStorage.setItem(activeDraftKey, JSON.stringify(draft));
@@ -2290,34 +2360,96 @@ function saveCoreDraft(markActivity, rounds = coreDraft?.rounds || [], times = c
   return true;
 }
 
-function validCoreRound(times) {
-  return times.length === CORE_MOVES.length && CORE_MOVES.every((move, index) =>
-    times[index]?.length === move.times.length && times[index].every(time =>
-      Number.isSafeInteger(Number(time)) && Number(time) > 0));
+function startCoreSession() {
+  const date = normalizeDate(document.getElementById("gDate").value);
+  if (!date) return toast("Selecciona la fecha del entrenamiento");
+  if (curSplit !== "Core" || coreDraft?.startedAt || coreDraft?.rounds?.length === CORE_ROUNDS) return;
+  const times = coreDraft?.times || [];
+  const partialTiming = Boolean(coreDraft?.rounds?.length);
+  if (saveCoreDraft(true, { startedAt: Date.now(), times, partialTiming })) renderCoreSession();
+}
+
+function updateCoreClocks() {
+  const { startedAt, finishedAt, activeExercise } = coreDraft || {};
+  if (!startedAt) return;
+  document.getElementById("coreSessionClock").textContent = coreClockText(coreElapsedSeconds(startedAt, finishedAt || Date.now()));
+  if (activeExercise) {
+    const { move, field, startedAt } = activeExercise;
+    document.getElementById(`coreExerciseClock-${move}-${field}`).textContent = coreClockText(coreElapsedSeconds(startedAt));
+  }
+}
+
+function refreshCoreClocks() {
+  const active = coreDraft?.activeExercise;
+  document.querySelectorAll("#coreSession [data-core-timer]").forEach(button => {
+    const [move, field] = button.dataset.coreTimer.split("-").map(Number);
+    const running = active?.move === move && active.field === field;
+    const action = running ? "Finalizar" : "Iniciar";
+    button.textContent = running ? "Fin" : "Iniciar";
+    button.setAttribute("aria-label", `${action} ${CORE_MOVES[move].name}, ${CORE_MOVES[move].fields[field]}`);
+    button.disabled = Boolean(active) && !running;
+    document.getElementById(`coreExerciseClock-${move}-${field}`).hidden = !running;
+  });
+  const complete = document.getElementById("finishCoreRoundButton");
+  if (complete) complete.disabled = Boolean(active);
+  updateCoreClocks();
+  clearInterval(coreClockInterval);
+  coreClockInterval = coreDraft?.startedAt && !coreDraft.finishedAt ? setInterval(updateCoreClocks, 1000) : null;
+}
+
+function toggleCoreExerciseTimer(move, field) {
+  if (!coreDraft?.startedAt || coreDraft.finishedAt || !CORE_MOVES[move]?.timed.includes(field)) return;
+  const active = coreDraft.activeExercise;
+  if (!active) {
+    if (saveCoreDraft(true, { activeExercise: { move, field, startedAt: Date.now() } })) refreshCoreClocks();
+    return;
+  }
+  if (active.move !== move || active.field !== field) return;
+  const times = coreTimes();
+  const seconds = coreExerciseSeconds(active.startedAt);
+  if (seconds) times[move][field] = String(seconds);
+  if (!saveCoreDraft(true, { times, activeExercise: null })) return;
+  if (seconds) document.getElementById(`coreInput-${move}-${field}`).value = String(seconds);
+  else toast("El tiempo útil quedó en cero. Repite la medición o escribe la duración.");
+  refreshCoreClocks();
+}
+
+function validCoreRound(times, legacy = false) {
+  return Array.isArray(times) && times.length === CORE_MOVES.length && CORE_MOVES.every((move, index) =>
+    times[index]?.length === (legacy && move.kind === "timedReps" ? 1 : move.fields.length) && times[index].every(value =>
+      Number.isSafeInteger(Number(value)) && Number(value) > 0));
 }
 
 function completeCoreRound(event) {
   event.preventDefault();
+  if (!coreDraft?.startedAt || coreDraft.activeExercise) return;
   const times = coreTimes();
-  const rounds = coreDraft?.rounds || [];
-  if (rounds.length >= CORE_ROUNDS || !validCoreRound(times)) return toast("Ingresa los segundos de todos los ejercicios");
+  const rounds = coreDraft.rounds;
+  if (rounds.length >= CORE_ROUNDS || !validCoreRound(times)) return toast("Ingresa la duración o las repeticiones de cada ejercicio");
   const updated = [...rounds, times];
-  if (!saveCoreDraft(true, updated, [])) return;
-  if (updated.length < CORE_ROUNDS) beginRestTimer("Core en casa", updated.length, coreDraft.rest);
-  else stopRestTimer();
+  const finishedAt = updated.length === CORE_ROUNDS ? Date.now() : null;
+  if (!saveCoreDraft(true, { rounds: updated, times: [], finishedAt })) return;
+  if (finishedAt) stopRestTimer();
+  else beginRestTimer("Core en casa", updated.length, coreDraft.rest);
   renderCoreSession();
-  document.querySelector("#coreSession input, #coreSession button")?.focus({ preventScroll: true });
+  document.querySelector("#coreSession .core-record input, #coreSession .core-record button")?.focus({ preventScroll: true });
 }
 
-function coreWorkout(date, rounds, rest, notes) {
+function coreWorkout(date, rounds, rest, notes, duration = null) {
+  const timeNote = duration ? `[Tiempo core${duration.partial ? " parcial" : ""}: ${duration.seconds} s]` : "";
+  // Una vuelta anterior a los cronómetros registraba un solo valor para Superman.
+  const legacyRounds = rounds.filter(round => round[0].length === 1).length;
   return {
-    date, split: "Core", sessionNotes: [`Descanso ${rest}`, notes].filter(Boolean).join(" · "),
+    date, split: "Core", sessionNotes: [timeNote, `Descanso ${rest}`, notes].filter(Boolean).join(" · "),
     exercises: CORE_MOVES.map((move, index) => ({
-      name: move.name, weight: 0, unit: "s", status: "☑️",
+      name: move.name, weight: 0, unit: move.kind === "reps" && legacyRounds < rounds.length
+        ? (legacyRounds ? "mixto" : "reps") : "s", status: "☑️",
       reps: rounds.map(round => {
         const [first, second] = round[index].map(Number);
-        if (move.sides) return `${first} s izq. / ${second} s der.`;
-        return move.repeats ? `${move.repeats} × ${first} s` : `${first} s`;
+        const legacy = round[0].length === 1;
+        if (move.kind === "timedReps") return legacy ? `3 × ${first} s` : `${second} reps · ${first} s totales`;
+        if (move.kind === "sides") return `${first} s izq. / ${second} s der.`;
+        return `${first} ${move.kind === "reps" && !legacy ? "reps" : "s"}`;
       }).join(", "),
       notes: `[Posición: ${index + 1}]`
     }))
@@ -2328,8 +2460,12 @@ function saveCoreWorkout() {
   const date = normalizeDate(document.getElementById("gDate").value);
   if (!date) return toast("Selecciona la fecha del entrenamiento");
   const rounds = coreDraft?.rounds;
-  if (rounds?.length !== CORE_ROUNDS || !rounds.every(validCoreRound)) return toast("Completa las tres series");
-  if (!enqueue({ type: "workout", payload: coreWorkout(date, rounds, coreDraft.rest, coreDraft.notes) })) return;
+  if (rounds?.length !== CORE_ROUNDS || !rounds.every(round => validCoreRound(round) || validCoreRound(round, true))) {
+    return toast("Completa las tres series");
+  }
+  const { startedAt, finishedAt, rest, notes, partialTiming } = coreDraft;
+  const duration = startedAt && finishedAt ? { seconds: coreElapsedSeconds(startedAt, finishedAt), partial: partialTiming } : null;
+  if (!enqueue({ type: "workout", payload: coreWorkout(date, rounds, rest, notes, duration) })) return;
   localStorage.removeItem(activeDraftKey);
   coreDraft = null;
   activeDraftKey = "";
@@ -4155,7 +4291,7 @@ function renderMuscleVolume(today = localToday()) {
   const format = value => value.toLocaleString("es-MX");
   const total = row => (row?.direct || 0) + (row?.indirect || 0);
   document.getElementById("muscleVolume").innerHTML = `
-    <p class="sub">Últimos 7 días frente a los 7 anteriores. Cada serie directa suma 1 y el trabajo secundario suma 0.5. La serie 0 y el circuito de core en segundos se excluyen.</p>
+    <p class="sub">Últimos 7 días frente a los 7 anteriores. Cada serie directa suma 1 y el trabajo secundario suma 0.5. La serie 0 y el circuito de core quedan fuera de este conteo.</p>
     <table class="muscle-volume-table" aria-label="Series por músculo en dos periodos de siete días">
       <thead><tr><th scope="col">Músculo</th><th scope="col">Directas</th><th scope="col">Indirectas</th><th scope="col">Antes¹</th><th scope="col">Plan¹</th></tr></thead>
       <tbody>${Object.entries(planned).map(([muscle, value]) => {
@@ -4472,6 +4608,7 @@ window.onload = () => {
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       if (restInterval !== null) updateRestTimer();
+      if (coreClockInterval !== null) updateCoreClocks();
       if (document.getElementById("v-today").classList.contains("active")) renderToday();
       scheduleMealHour();
       syncWithSheets();
