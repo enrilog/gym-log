@@ -194,7 +194,23 @@
     @media(min-width:700px){.dashboard-grid {display:grid;grid-template-columns:1.2fr 1fr;gap:18px;align-items:start;}.hero {grid-row:span 2;} h1{font-size:44px;} .wrap{padding-top:40px;} }
     @media(max-width:380px){.wrap{padding:22px 14px;}.card{padding:18px;}.hero-number{font-size:44px;}.nutrition-ring{width:72px;height:72px;}.nutrition-ring span{width:58px;height:58px;}.session-options{grid-template-columns:1fr 1fr;}.session-options>div:first-child{grid-column:span 2;}}
     @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important;scroll-behavior:auto!important;}}
-  </style>
+  .score{background:linear-gradient(135deg,#e6f3ff,#f6fbff 68%,#e5f8f0);border:1px solid #d5e7f7;color:#142e49}
+.scoretop,.flexmini{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.scoretop button{color:#005daf;background:#fff;border:0;min-width:40px;height:40px;border-radius:20px;font-size:14px;font-weight:650;padding:0 12px}
+.scoretop button:disabled{opacity:.35}.scoretop{margin-bottom:10px}
+.score p,.logline p,#bodyCompare p{font-size:14px;margin:6px 0;overflow-wrap:anywhere}
+.weekdots{display:grid;grid-template-columns:repeat(7,1fr);margin:16px 0 0;font-size:11px;color:#46657e;text-align:center}
+.weekdots b{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:white;margin:5px auto;font-size:13px}
+.weekdots .hit b{color:white;background:#0071e3}.weekdots .now b{box-shadow:inset 0 0 0 2px #0071e3}
+.scoregrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-top:15px}
+.scoregrid div{background:white;padding:12px;border-radius:15px}.scoregrid strong{display:block;font-size:20px}.scoregrid small{color:#48627a}
+.logline{border-top:1px solid #c9dbea;padding:12px 0;font-size:14px}.logline progress{display:block;accent-color:#0071e3;width:100%}
+.score h3,.tools h3{margin-top:18px;font-size:16px}.tools summary,.score summary{padding:14px 0;font-weight:650}
+.tools select,.tools input,.tools button,.setRir,.flexmini{margin:5px 0}.tools select{max-width:100%}
+.tools .row2{grid-template-columns:repeat(2,minmax(0,1fr))}.tools label,.tools div{min-width:0}
+.pauseMark{margin-top:6px;padding:8px;font-size:12px}.ex-card[hidden],.pauseMark[hidden],#gymTools[hidden]{display:none!important}
+.refline{font-size:13px;color:#155488;background:#eef6ff;border-radius:12px;padding:10px;margin-bottom:12px}.refline:empty{display:none}
+</style>
 </head>
 <body>
 
@@ -214,6 +230,7 @@
 <main class="wrap">
   <section id="v-today" class="view active">
     <div class="page-heading"><div class="eyebrow" id="todayDate"></div><h1>Tu día, a tu ritmo.</h1><p class="sub">Pequeños pasos. Un progreso que se nota.</p></div>
+<div class="card score" id="todayScore"></div>
     <div class="dashboard-grid">
       <div class="card hero">
         <div class="hero-top"><div><div class="eyebrow">Nutrición de hoy</div><div class="hero-number"><span id="todayCalories">0</span> <small>kcal</small></div><div class="hero-note" id="todayRemaining"></div></div><div class="nutrition-ring" id="todayRing"><span id="todayPercent">0%</span></div></div>
@@ -259,6 +276,7 @@
         <p class="sub" id="projectionTotals" aria-live="polite"></p>
       </details>
       <p class="meal-gap" id="mealGap" aria-live="polite"></p>
+<label>¿Qué te viene bien?<select id="easyMode" onchange="resetEasy()"><option value="">Según la hora</option><option value="fast">Tengo prisa · hasta 5 min</option><option value="light">Poco apetito · porciones pequeñas</option></select></label>
       <div id="mealOptions"></div>
       <p class="sub meal-note" id="mealNote"></p>
       <details class="nutrition-reference">
@@ -295,6 +313,11 @@
       </div>
       <label class="rest-preference" for="restTimerEnabled"><input type="checkbox" id="restTimerEnabled" onchange="setRestTimerEnabled(this.checked)" /> <span id="restPreferenceText">Iniciar descanso al registrar cada serie</span></label>
     </div>
+<details class="card tools"><summary>¿Cómo llegas hoy? · Opcional</summary><div class="row2" id="feel" onchange="saveFeel()"></div><p class="sub">Solo en este dispositivo. Consulta tus respuestas en la ficha semanal.</p></details>
+<div class="card tools" id="gymTools"><div class="flexmini"><button class="pill" id="gymClock" onclick="beginGym()">Iniciar sesión</button><button class="pill" id="shortBtn" onclick="quickWorkout()">Sesión corta</button></div>
+<label>Concentración · elige el ejercicio en curso<select id="focusList" onchange="focusWorkout(this.value)"></select></label>
+<p class="sub" id="upNext"></p><button class="pill" onclick="undoMark()">Deshacer último completado</button>
+<details><summary>Cómo medir las pausas</summary><p class="sub">Registra las repeticiones al terminar. Pulsa Iniciar serie justo antes de la siguiente para medir el descanso. La sesión empieza al pulsar Iniciar sesión o al anotar la primera serie y termina al guardar.</p></details></div>
     <div class="rest-timer" id="restTimer" hidden>
       <div><span class="sub" id="restTimerExercise"></span><br /><output id="restTimerClock" aria-label="Tiempo restante de descanso" aria-live="off"></output><span class="sub" id="restTimerStatus" role="status"></span></div>
       <button type="button" class="pill" id="restTimerAction" onclick="stopRestTimer()">Cancelar</button>
@@ -403,6 +426,7 @@
 
   <!-- VISTA 3: PROGRESO, TIEMPO Y RANGOS MUNDIALES -->
   <section id="v-prog" class="view"><div class="page-heading"><h1>Progreso</h1></div>
+<div class="card score" id="weekScore"></div>
     <div class="card" aria-labelledby="trainingWeekTitle">
       <div class="sec-h"><h2 class="sec-t" id="trainingWeekTitle">Tu semana de entrenamiento</h2></div>
       <div class="training-week-navigation">
@@ -476,6 +500,15 @@
       </details>
       <div id="waistChart"></div>
     </div>
+<details class="card tools"><summary>Medidas y evolución corporal</summary><p class="sub">Circunferencias en cm. Mide el mismo lado y punto cada vez. Se guardan en este dispositivo.</p>
+<form onsubmit="bodySave(event)"><div class="row2"><label>Zona<select id="bodyKey" onchange="extraCharts()"><option>Brazo</option><option>Pecho</option><option>Muslo</option><option>Pantorrilla</option></select></label><label>Medida (cm)<input type="number" id="bodyValue" min="1" max="300" step="0.1" inputmode="decimal" required></label></div><input id="bodyDay" aria-label="Fecha de medición" type="date" required><button class="btn">Guardar medida</button></form>
+<div id="bodyTrend"></div><h3>Peso · media móvil de 7 días</h3><div id="weightMean"></div>
+<h3>Primera y última medida del intervalo</h3><div class="row2"><label>Desde<input type="date" id="bodyFrom" onchange="extraCharts()"></label><label>Hasta<input type="date" id="bodyTo" onchange="extraCharts()"></label></div><div id="bodyCompare"></div><p class="sub">Mismas fechas, escala propia para cada indicador.</p><div id="joinedTrends"></div>
+<details ontoggle="if(!this.open)clearPhotos()"><summary>Comparar fotos</summary><p class="sub">Selecciona dos fotos de tu dispositivo. Se quitan al cerrar este visor y no se suben.</p><div class="row2" id="photoPair"><label>Antes<input type="file" accept="image/*" onchange="previewPhoto(this)"><img style="width:100%;border-radius:12px" alt=""></label><label>Después<input type="file" accept="image/*" onchange="previewPhoto(this)"><img style="width:100%;border-radius:12px" alt=""></label></div></details>
+</details>
+<details class="card tools"><summary>Core · sesiones, vueltas y ejercicios</summary>
+<select id="coreMetric" aria-label="Métrica de core" onchange="extraCharts()"><option value="total">Sesión con descansos</option><option value="round0">Vuelta 1 · segundos activos</option><option value="round1">Vuelta 2 · segundos activos</option><option value="round2">Vuelta 3 · segundos activos</option><option value="0s">Superman · segundos</option><option value="0reps">Superman · repeticiones</option><option value="1s">Plancha con manos</option><option value="2s">Plancha con codos</option><option value="3s">Plancha inclinada · ambos lados</option><option value="4s">Puente de isquios</option><option value="5reps">Puente de glúteos · repeticiones</option></select><p class="sub">Cada ejercicio suma tres vueltas. El tiempo activo incluye los cinco ejercicios cronometrados.</p><div id="coreTrend"></div></details>
+<details class="card tools"><summary>Volumen y avances por músculo</summary><p class="sub">Últimos 7 días frente al plan de cuatro sesiones. Se cuentan avances en ejercicios directos. Las barras indican volumen, no crecimiento muscular.</p><div id="volumeInsight"></div></details>
 
     <div class="card">
       <div class="sec-h"><h2 class="sec-t">Ingesta diaria</h2></div>
@@ -538,6 +571,7 @@
   <!-- VISTA 4: DATOS Y SHEETS -->
   <section id="v-sync" class="view"><div class="page-heading"><button class="btn btn-ghost" style="width:auto;margin-bottom:16px;" onclick="goTab('today')">← Volver a Hoy</button><h1>Ajustes.</h1><p class="sub">Tu conexión y tus datos.</p></div>
     <div class="card">
+<details class="tools"><summary>Privacidad y respaldos locales</summary><p class="sub" id="snapshotInfo">Hasta tres copias locales por fecha en este navegador. Descarga las que quieras conservar. La conexión a Sheets usa una URL pública sin verificación de identidad en el código. Evita datos sensibles en las notas.</p><div class="flexmini" id="snapshots"></div><h3>Últimos cambios locales</h3><div id="changes"></div></details>
       <div class="sec-h"><span class="sec-t">Sincronización con Google Sheets</span></div>
       <label>URL de Apps Script Conectada</label>
       <input type="url" id="sUrl" style="margin-bottom:10px;" />
@@ -1693,6 +1727,7 @@ function saveLocal() {
   localStorage.setItem("gym_cloud_nutrilogs", JSON.stringify(nutLogs));
   localStorage.setItem("gym_cloud_weights", JSON.stringify(weights));
   localStorage.setItem("gym_cloud_waists", JSON.stringify(waists));
+  if(typeof document!=="undefined"&&document.getElementById?.("snapshotInfo"))localSnapshot();
   updateSyncBadge();
 }
 
@@ -1743,7 +1778,9 @@ function exerciseRest(exercise) {
 
 function matchingExerciseContext(before, after) {
   const a = readWorkoutPosition(before), b = readWorkoutPosition(after);
-  const restA = exerciseRest(before), restB = exerciseRest(after);
+  const measuredA=observedRest(before),measuredB=observedRest(after);
+  const both=measuredA.length && measuredB.length;
+  const restA = both?averageOf(measuredA):exerciseRest(before), restB = both?averageOf(measuredB):exerciseRest(after);
   return before.unit === after.unit && exerciseSetup(before) === exerciseSetup(after) &&
     Boolean(before.historicalBilateral) === Boolean(after.historicalBilateral) &&
     ((a === null && b === null) || (a !== null && b !== null && Math.abs(a - b) <= 1)) &&
@@ -1887,17 +1924,30 @@ function refreshExerciseAdvice(card, last, history) {
   const plan = exercisePlan(card.dataset.name);
   const restField = card.querySelector(".i-rest");
   const selectedRest = restSeconds(restField.value) || restSeconds(plan.rest);
+  const guess=workoutOrderOffset(date)+(Number.isFinite(order)?order:gymCards().filter(c=>c.dataset.completed==="true").length+1);
+  const setup=[card.querySelector(".i-mode").value,card.querySelector(".i-setup").value].join(" · ");
+  const comparable=liveReference(card,history,guess,selectedRest,setup);
+  if(comparable && last?.status!=="❎" && last?.status!=="📉"){
+    last=comparable;
+    history=history.filter(r=>r.date<=last.date);
+  }
   const advice = getAdvice(last, Number(step.value), target, plan, {
     history, unit: card.dataset.unit, status: card.dataset.status,
     setup: [card.querySelector(".i-mode").value, card.querySelector(".i-setup").value].join(" · "),
     rest: selectedRest,
     position: Number.isFinite(order) ? workoutOrderOffset(date) + order : null
   });
-  if (advice.recommendedWeight !== undefined) ensureWeightOption(card.querySelector(".i-w"), advice.recommendedWeight);
+
+  if(!comparable && last && readWorkoutPosition(last) && Math.abs(readWorkoutPosition(last)-guess)>1 && advice.recommendedWeight!==undefined){
+    advice.txt="Confirma en este orden";advice.reason="La referencia tenía otra posición. Mantén una carga conocida y registra el esfuerzo.";advice.cls="tag keep";
+  }
+  else if(advice.recommendedWeight!==undefined)ensureWeightOption(card.querySelector(".i-w"),advice.recommendedWeight);
   const tag = card.querySelector(".advice-tag");
   tag.className = advice.cls + " advice-tag";
   tag.textContent = advice.txt;
   card.querySelector(".exercise-advice").textContent = advice.reason;
+  const line=card.querySelector(".refline");
+  if(line)line.textContent=[last===comparable&&last?"Si va en posición "+guess+" · "+shortDay(last.date)+" · "+last.reps+" reps · RIR "+exerciseRir(last):"",seriesTarget(last,advice)].filter(Boolean).join(" · ");
   const rest = Math.max(selectedRest, advice.recommendedRest || 0);
   card.querySelector(".exercise-target").textContent = `Sugerido · ${exerciseTargetText(plan, target, rest)}`;
   const restAction = card.querySelector(".exercise-rest-action");
@@ -1966,12 +2016,13 @@ function saveWorkoutDraft(markActivity = false) {
     completionOrder: Number(card.dataset.completionOrder) || null,
     order: Number(card.dataset.order),
     open: card.open,
+    setRir:[...card.querySelectorAll(".setRir")].map(e=>e.value),ends:card.ends,pauses:card.pauses,
     note: card.querySelector(".i-note").value,
-    values: Object.fromEntries([...card.querySelectorAll("select")].filter(el => !el.classList.contains("i-rep")).map(el => [el.className, el.value])),
+    values: Object.fromEntries([...card.querySelectorAll("select")].filter(el => !el.classList.contains("i-rep")&&!el.classList.contains("setRir")).map(el => [el.className, el.value])),
     reps: [...card.querySelectorAll(".i-rep")].map(el => el.value)
   }));
   const old = JSON.parse(localStorage.getItem(activeDraftKey) || "null");
-  localStorage.setItem(activeDraftKey, JSON.stringify({ exercises, updatedAt: markActivity ? Date.now() : old?.updatedAt,
+  localStorage.setItem(activeDraftKey, JSON.stringify({ exercises, gymStart,focusName,shortList,updatedAt: markActivity ? Date.now() : old?.updatedAt,
     rir: document.getElementById("gRir").value,
     rest: document.getElementById("gRest").value,
     notes: document.getElementById("gNotes").value
@@ -2130,10 +2181,18 @@ function handleWorkoutChange(event) {
   if (!card || input.classList.contains("i-step")) return;
   const reps = [...card.querySelectorAll(".i-rep")];
   if (input.classList.contains("i-rep")) {
+    const i=reps.indexOf(input);
+    if(input.value!==""&&input.dataset.recorded!=="true"){beginGym();card.ends[i]=Date.now()}
+    if(!input.value){card.ends[i]=null;card.pauses[i]=null;if(i)card.pauses[i-1]=null}
+    showPauses(card);
     if (input.value !== "" && input.dataset.recorded !== "true") startRestTimer(card, reps.indexOf(input) + 1);
     input.dataset.recorded = String(input.value !== "");
   }
-  if (["i-series", "i-rest", "i-mode", "i-setup"].some(field => input.classList.contains(field))) refreshExerciseAdvice(card);
+  const finalRir=[...card.querySelectorAll(".setRir")].at(-1),setting=card.querySelector(".i-rir");
+  if(input===finalRir)setting.value=input.value?"RIR "+input.value:"";
+  if(input===setting)finalRir.value=input.value.replace("RIR ","");
+  if(input.classList.contains("i-series"))setting.value=finalRir.value?"RIR "+finalRir.value:"";
+  if (["i-series", "i-rest", "i-mode", "i-setup","i-w"].some(field => input.classList.contains(field))) refreshExerciseAdvice(card);
   if (card.dataset.completed === "true" && reps.some(el => el.value === "")) {
     card.dataset.completed = "false";
     delete card.dataset.completionOrder;
@@ -2160,7 +2219,7 @@ function toggleExerciseCompleted(button, event) {
     delete card.dataset.completionOrder;
   }
   sortExerciseCards();
-  refreshExerciseAdvice(card);
+  filterGym(true);gymCards().forEach(c=>refreshExerciseAdvice(c));
   saveWorkoutDraft(true);
 }
 
@@ -2171,6 +2230,7 @@ function renderExList() {
   activeDraftKey = `gym_draft_v1_${document.getElementById("gDate").value}_${curSplit}`;
   const draft = JSON.parse(localStorage.getItem(activeDraftKey) || "null");
   const isCore = curSplit === "Core";
+  loadSessionTools(draft);
   box.hidden = isCore;
   document.getElementById("coreSession").hidden = !isCore;
   document.getElementById("gymWorkoutActions").hidden = isCore;
@@ -2187,7 +2247,7 @@ function renderExList() {
   coreDraft = null;
   clearInterval(coreClockInterval);
   coreClockInterval = null;
-  if (!draft) document.getElementById("gRest").value = "";
+  if (!draft) {document.getElementById("gRest").value = "";document.getElementById("gNotes").value = "";}
   document.getElementById("extraExercise").innerHTML = optionsHTML(TEMPLATES[curSplit].map(t => t[0]), "");
   if (draft) {
     document.getElementById("gRir").value = draft.rir;
@@ -2212,12 +2272,16 @@ function renderExList() {
         if (!field) return;
         if (["i-w", "i-warm-weight"].includes(className) && value) ensureWeightOption(field, value);
         field.value = value;
+
       });
       renderRepSelectors(card);
       card.querySelectorAll(".i-rep").forEach((el, i) => {
         el.value = saved.reps[i] ?? "";
         el.dataset.recorded = String(el.value !== "");
       });
+      card.ends=saved.ends||[];card.pauses=saved.pauses||[];
+      card.querySelectorAll(".setRir").forEach((e,i)=>e.value=saved.setRir?.[i]??"");
+      showPauses(card);
       setU(card.querySelector(saved.unit === "lbs" ? ".unit-lbs" : ".unit-kg"), saved.unit);
       card.querySelectorAll(".st-btn").forEach(btn => btn.classList.toggle("active", btn.dataset.status === saved.status));
       card.open = saved.open;
@@ -2234,6 +2298,7 @@ function renderExList() {
   }
   sortExerciseCards();
   renderNextWorkoutRecommendations();
+  filterGym();gymCards().forEach(c=>refreshExerciseAdvice(c));
 }
 
 const CORE_ROUNDS = 3;
@@ -2495,11 +2560,18 @@ function ensureWeightOption(select, weight) {
 }
 
 function renderRepSelectors(card) {
+  const oldRir=[...card.querySelectorAll(".setRir")].map(e=>e.value);
+  const count=Number(card.querySelector(".i-series").value);
+  card.ends=(card.ends||[]).slice(0,count);card.pauses=(card.pauses||[]).slice(0,count-1);
   const previous = [...card.querySelectorAll(".i-rep")].map(el => el.value);
   card.querySelector(".rep-selectors").innerHTML = Array.from({ length: Number(card.querySelector(".i-series").value) }, (_, i) => `
     <div><label>Serie ${i + 1}</label><select class="i-rep" data-recorded="${Boolean(previous[i])}" aria-label="Repeticiones de serie ${i + 1}">
       <option value="">Sin registrar</option>${optionsHTML(Array.from({ length: 41 }, (_, n) => n), previous[i] ?? "")}
     </select></div>`).join("");
+  card.querySelectorAll(".i-rep").forEach((field,i)=>{
+    field.insertAdjacentHTML("afterend",`<select class="setRir" aria-label="RIR serie ${i+1}"><option value="">RIR opcional</option>${optionsHTML([0,1,2,3,4,5],oldRir[i]??"")}</select>`+(i<count-1?`<button type="button" class="pill pauseMark" hidden onclick="pauseMark(this.closest('.ex-card'),${i})"></button>`:""));
+  });
+  showPauses(card);
 }
 
 function makeExCard(name, defU, setup, warn) {
@@ -2529,7 +2601,8 @@ function makeExCard(name, defU, setup, warn) {
       ${setup.includes("2:1") ? `<span class="tag">Doble polea (2:1)</span>` : ""}
       ${warn ? `<span class="tag err">${warn}</span>` : ""}
     </div>
-    <p class="sub exercise-advice"></p>
+    <p class="sub exercise-advice"></p><p class="refline"></p>
+    <button type="button" class="pill" onclick="alternative(this)">Máquina ocupada</button><details class="tools"><summary>Historial reciente</summary>${exerciseHistoryHTML(history.slice().reverse())||"Sin referencia"}</details>
     <button type="button" class="pill exercise-rest-action" hidden></button>
     <div class="exercise-comparison">
       <div><b>Última vez${last ? ` · ${escapeOption(last.date)}` : ""}</b>
@@ -2653,6 +2726,11 @@ function setSt(btn, st) {
 function addExtraEx() {
   const picker = document.getElementById("extraExercise");
   const template = TEMPLATES[curSplit].find(t => t[0] === picker.value);
+  const existing=gymCards().find(c=>c.dataset.name===picker.value);
+  if(existing){
+    shortList=[];focusName="";filterGym();existing.open=true;existing.scrollIntoView({block:"center"});
+    saveWorkoutDraft(true);return toast("Ya está en tu rutina. Ajusta las series en esta ficha.");
+  }
   if (template) document.getElementById("exList").appendChild(makeExCard(...template));
   sortExerciseCards();
   if (template) saveWorkoutDraft(true);
@@ -2664,7 +2742,7 @@ function saveWorkout() {
   const sessionRir = document.getElementById("gRir").value.trim();
   const sessionRest = document.getElementById("gRest").value.trim();
   const rawNotes = document.getElementById("gNotes").value.trim();
-  const sessionNotes = [`Objetivo (${sessionRir})`, sessionRest ? `Descanso ${sessionRest}` : "", rawNotes].filter(Boolean).join(" · ");
+  const sessionNotes = [`Objetivo (${sessionRir})`, sessionRest ? `Descanso ${sessionRest}` : "", rawNotes,gymStart?"[Tiempo gym: "+Math.max(0,Math.floor((Date.now()-gymStart)/1000))+" s]":""].filter(Boolean).join(" · ");
 
   const exercises = [];
   const offset = workoutOrderOffset(date);
@@ -2687,7 +2765,7 @@ function saveWorkout() {
     const positionNote = Number.isFinite(order) ? `[Posición: ${offset + order}]` : "";
     const note = c.querySelector(".i-note").value.trim();
     const exerciseNote = note ? `Nota del ejercicio: ${JSON.stringify(note)}` : "";
-    const combinedExNotes = [exSetup, exRir, exRest, warmupNote, positionNote, exerciseNote].filter(Boolean).join(" | ");
+    const combinedExNotes = [exSetup, exRir, exRest, warmupNote, positionNote,setInfo(c), exerciseNote].filter(Boolean).join(" | ");
 
     exercises.push({
       name: c.dataset.name,
@@ -2700,8 +2778,11 @@ function saveWorkout() {
   });
   if (exercises.includes(null)) return toast("Selecciona las repeticiones de cada serie o reduce el número de series");
   if (!exercises.length) return toast("Ingresa repeticiones en al menos 1 ejercicio");
+  const repeated=workouts.find(s=>s.date===date&&s.split===curSplit)?.exercises.filter(e=>exercises.some(t=>t.name===e.name));
+  if(repeated?.length&&!confirm("Ya existe un registro ese día. ¿Reemplazar "+repeated.map(e=>e.name).join(", ")+"?"))return;
   const s = { date, split: curSplit, sessionNotes, exercises };
   if (!enqueue({ type: "workout", payload: s })) return;
+  logHistory({date,label:curSplit,info:exercises.length+" ejercicios guardados"});
   localStorage.removeItem(activeDraftKey);
   activeDraftKey = "";
   dateField.value = date;
@@ -2979,7 +3060,7 @@ function delFood(date, id) {
   if (!item || !window.confirm(`¿Quitar «${item.name}» del registro?`)) return;
   if (!enqueue({ type: "nutrition", date, payload: item, deleted: true })) return;
   renderNut();
-  toast("Comida quitada en este dispositivo");
+  logHistory({date,label:"Se quitó "+item.name,removed:item});toast("Comida quitada en este dispositivo");
 }
 
 let foodEditTarget;
@@ -3005,7 +3086,7 @@ function submitFoodEdit(event) {
     const payload = { ...item, qty, ...foodNutritionForPortion(item, qty / item.qty) };
     if (!enqueue({ type: "nutrition", date, payload })) return;
     renderNut();
-    toast("Porción guardada en este dispositivo");
+    logHistory({date,label:item.name,info:foodQuantityText(item)+" → "+foodQuantityText(payload)});toast("Porción guardada en este dispositivo");
   }
   dialog.close();
 }
@@ -3074,7 +3155,7 @@ function saveWeight() {
   if (!enqueue({ type: "weight", payload: { date, weight } })) return;
   renderWeight();
   renderProgressAndRanks();
-  toast("Peso guardado en este dispositivo");
+  logHistory({date,label:"Peso · "+weight+" kg"});extraCharts();paintScore(false);toast("Peso guardado en este dispositivo");
 }
 
 function renderWeight() {
@@ -3104,6 +3185,7 @@ function saveWaist() {
     return toast("Ingresa una medida y una fecha válidas");
   }
   waists = mergeMeasurements("waist", waists, [{ date, waist }]);
+  logHistory({date,label:"Cintura · "+waist+" cm"});extraCharts();paintScore(false);
   saveLocal();
   input.value = "";
   renderWaist();
@@ -3175,7 +3257,8 @@ function exerciseHistoryHTML(history) {
   const recent = history.filter(exercise => effectiveReps(exercise.reps).length).slice(-6);
   if (!recent.length) return "";
   const current = recent.at(-1);
-  const change = compareExerciseSessions(recent.at(-2), current);
+  const reference=progressSignal(current,history.slice().reverse()).ref;
+  const change = reference ? compareExerciseSessions(reference,current) : "";
   const context = [readWorkoutPosition(current) ? "" : "orden", exerciseRir(current) === null ? "RIR" : ""].filter(Boolean).join(" ni ");
   return `<div class="exercise-history">
     <h3>Series efectivas recientes</h3>
@@ -3186,7 +3269,7 @@ function exerciseHistoryHTML(history) {
       const note = readExerciseNote(record);
       const date = new Date(record.date + "T12:00:00").toLocaleDateString("es-MX", { day: "numeric", month: "short" });
       return `<li><time class="sub" datetime="${escapeOption(record.date)}">${escapeOption(date)}</time>
-        <div class="history-entry"><span>${escapeOption(record.weight)} ${escapeOption(record.unit)} · ${effectiveReps(record.reps).join(" / ")} reps${rir === null ? "" : ` · RIR ${rir}`}${record.historicalBilateral ? " · convertido" : ""}${readWorkoutPosition(record) ? ` · Orden ${readWorkoutPosition(record)}` : ""}</span>${note ? `<p class="sub exercise-note">${escapeOption(note)}</p>` : ""}</div></li>`;
+        <div class="history-entry">${escapeOption(exerciseMetadataNotes(record).match(/\[(?:RIR series|Pausas s): [\d,-]+\]/g)?.join(" ")||"")} <span>${escapeOption(record.weight)} ${escapeOption(record.unit)} · ${effectiveReps(record.reps).join(" / ")} reps${rir === null ? "" : ` · RIR ${rir}`}${record.historicalBilateral ? " · convertido" : ""}${readWorkoutPosition(record) ? ` · Orden ${readWorkoutPosition(record)}` : ""}</span>${note ? `<p class="sub exercise-note">${escapeOption(note)}</p>` : ""}</div></li>`;
     }).join("")}</ul>
   </div>`;
 }
@@ -3194,8 +3277,7 @@ function exerciseHistoryHTML(history) {
 function renderProgressAndRanks() {
   renderRankShowcase();
   if (document.getElementById("v-prog").classList.contains("active")) {
-    renderTrainingWeek();
-    renderMuscleVolume();
+    renderProgressCharts();
   }
 
   const bw = (weights[weights.length - 1] || { weight: 65 }).weight;
@@ -3585,6 +3667,7 @@ async function runSheetsSync() {
       renderDailyNutritionChart();
       renderProgressAndRanks();
 
+
       more = remaining.length > 0 && (confirmed.size > 0 || batch.length === 0);
       syncState = remaining.length ? "unavailable" : "confirmed";
     } while (more);
@@ -3600,6 +3683,7 @@ function downloadBackup() {
     .map(key => [key, JSON.parse(localStorage.getItem(key))]));
   const payload = { version: 1, exportedAt: new Date().toISOString(),
     workouts, meals: nutLogs, weights, waists,
+    body:readLocal("gym_body"),feel:readLocal("gym_feel"),
     customFoods: foods.filter(food => food.cat === "Mis Platillos Personalizados"), drafts,
     trainingPreferences: { loadSteps: JSON.parse(localStorage.getItem(LOAD_STEPS_KEY) || "{}"),
       restTimerEnabled: localStorage.getItem(REST_PREFERENCE_KEY) === "1" },
@@ -4093,6 +4177,12 @@ function renderMealSuggestions(totals, now = new Date()) {
     note.textContent = "";
     return;
   }
+  const easy=document.getElementById("easyMode")?.value;
+  if(easy){
+    box.innerHTML=quickMeals(easy,location,remaining,window);
+    note.textContent="Estimaciones con porciones del catálogo. "+(location==="school"?"Sujeto a disponibilidad en cafetería.":"Preparación rápida en casa.");
+    return;
+  }
   const suggestions = suggestMeals(foods, MEAL_OPTIONS[location], remaining, window, hourKey + mealRefreshCount);
   box.innerHTML = suggestions.map(({ food, index, quantity, amount, nutrients }) => {
     const title = food.name.replace(/\s*\(100 (?:g|ml)\)$/, "");
@@ -4110,6 +4200,7 @@ function renderToday() {
   if (!document.getElementById("todayCalories")) return;
   const today = localToday();
   renderDailyQuote(today);
+  paintScore(true);
   document.getElementById("todayDate").textContent = new Date(today + 'T12:00:00').toLocaleDateString('es-MX',{weekday:'long',day:'numeric',month:'long'});
   const items = nutLogs[today] || [];
   const totals = nutritionTotals(items);
@@ -4324,7 +4415,9 @@ function latestTrainingImprovement(sessions, from, to) {
       const key = JSON.stringify([session.split, name]);
       const last = previous.get(key);
       if (session.date >= from && last && last.date < session.date && exercise.status !== "❎") {
-        const change = compareExerciseSessions(last.exercise, exercise);
+        const current={...calibratedPlateLoad(exercise),date:session.date};
+        const ref=progressSignal(current,recentExerciseRecords(name,session.split,session.date,sessions)).ref;
+        const change = compareExerciseSessions(ref||last.exercise, current);
         if (change) improvement = {
           name, change, date: session.date,
           fullContext: readWorkoutPosition(exercise) !== null && exerciseRir(exercise) !== null
@@ -4527,6 +4620,7 @@ function renderDailyNutritionChart() {
 }
 
 function renderProgressCharts() {
+  paintScore(false);extraCharts();volumeInsight();
   renderWeightChart();
   renderWaistChart();
   renderDailyNutritionChart();
@@ -4543,6 +4637,7 @@ function goTab(name) {
   });
   if(name==='today') renderToday();
   if(name==='prog') renderProgressCharts();
+  if(name==="sync"){localSnapshot();listCopies();changeList()}
   window.scrollTo(0,0);
 }
 
@@ -4552,6 +4647,9 @@ function localToday() {
 }
 
 window.onload = () => {
+  elBy("bodyDay").max=elBy("bodyDay").value=elBy("bodyTo").value=localToday();
+  elBy("bodyFrom").value=trainingDateOffset(localToday(),-30);
+  localSnapshot();listCopies();
   migrateLocalSync();
   document.getElementById("gNotes").addEventListener("change", () => saveWorkoutDraft(true));
   const timerSetting = document.getElementById("restTimerEnabled");
@@ -4618,6 +4716,395 @@ window.onload = () => {
     if (pendingOperations().length) syncWithSheets();
   }, 60000);
 };
+// Comparaciones y ficha semanal. Las semanas comienzan en lunes.
+const elBy = id => document.getElementById(id);
+const repSum = r => effectiveReps(r.reps).reduce((a,b)=>a+b,0);
+const shortDay = date => CHART_DATE_FORMAT.format(new Date(date));
+const averageOf = a => a.length ? a.reduce((x,y)=>x+y,0)/a.length : null;
+const showNum = n => n == null ? "—" : formatNutrition(n);
+const changeNum = (a,b) => a == null || b == null ? "" : " ("+(a>b?"+":"")+showNum(a-b)+")";
+function observedRest(r) {
+  const raw = exerciseMetadataNotes(r).match(/\[Pausas s: ([\d,–-]+)\]/)?.[1];
+  return raw ? raw.split(",").map(Number).filter(n=>n>0) : [];
+}
+function comparableRecords(current,history) {
+  if(!readWorkoutPosition(current) || exerciseRir(current)===null || !usableExerciseRecord(current) || current.status==="❎") return [];
+  return history.filter(r=>r.date<current.date && usableExerciseRecord(r) && r.status!=="❎" &&
+    exerciseRir(r)===exerciseRir(current) && matchingExerciseContext(r,current) &&
+    effectiveReps(r.reps).length===effectiveReps(current.reps).length &&
+    (!!exerciseRest(current)===!!exerciseRest(r)));
+}
+function progressSignal(current, history) {
+  const all = comparableRecords(current,history);
+  const same = all.filter(r=>+r.weight===+current.weight);
+  const ref = same[0] || all[0];
+  const result = (label,kind="",detail="")=>({label,kind,detail,ref});
+  if(current.status==="❎") return result("Revisar molestia","err");
+  if(current.status==="📉") return result("Bajón registrado","err");
+  if(!ref) return result("Sin referencia comparable");
+  const diff = repSum(current)-repSum(ref);
+  const win = compareExerciseSessions(ref,current);
+  if(win) return result("Progreso","up",win);
+  if(same.length>=2 && diff<0 && repSum(ref)<repSum(same[1])) return result("Dos descensos","err","Revisa cómo te recuperaste");
+  if(same.length>=2 && !diff && repSum(ref)===repSum(same[1]) && same[1].date<=trainingDateOffset(current.date,-14)) return result("Posible estancamiento","keep","Mismo total durante tres sesiones");
+  if(!same.length) return result("Cambio de carga");
+  return result(diff===0?"Mismo total":"Cambio de repeticiones","",diff ? (diff>0?"+":"")+diff+" reps" : "");
+}
+function weekReport(start,today) {
+  const model=trainingWeekModel(workouts,readTrainingPlans()[start],start,today);
+  const end=model.end>today?today:model.end;
+  const inWeek=r=>r.date>=start && r.date<=end;
+  const sessions=workouts.filter(inWeek).sort((a,b)=>a.date.localeCompare(b.date));
+  let sets=0, core=0;
+  const signals=new Map();
+  for(const s of sessions){
+    if(s.split==="Core"){core++;continue}
+    for(const e of s.exercises){
+      const name=canonicalExerciseName(e.name);
+      if(!name||name==="__EXCLUIDO__")continue;
+      if(e.status!=="❎")sets+=effectiveReps(e.reps).filter(x=>x>0).length;
+      const current={...calibratedPlateLoad(e),date:s.date};
+      const hist=recentExerciseRecords(name,s.split,s.date);
+      const signal=progressSignal(current,hist);
+      const comparable=comparableRecords(current,hist).filter(r=>+r.weight===+current.weight);
+      const best=signal.kind==="up" && comparable.length>=2 && comparable.every(r=>repSum(r)<repSum(current));
+      signals.set(name,{name,current,...signal,best});
+    }
+  }
+  const days=model.days.filter(d=>d.date<=end && nutritionPreferences.completeDays?.[d.date] && nutLogs[d.date]?.length);
+  const means=Object.fromEntries(Object.keys(NUTRITION_GOALS).map(key=>[key,averageOf(days.map(d=>nutritionTotals(nutLogs[d.date])[key]))]));
+  const weight=averageOf(weights.filter(inWeek).map(r=>r.weight)), waist=averageOf(waists.filter(inWeek).map(r=>r.waist));
+  const rows=[...signals.values()];
+  return {model,sets,core,rows,wins:rows.filter(r=>r.kind==="up"),days:days.length,means,weight,waist,sessions};
+}
+let reportOffset=0;
+function openScore(){ reportOffset=0;goTab("prog"); }
+function moveScore(n){reportOffset=Math.min(0,reportOffset+n);paintScore(false)}
+function paintScore(compact){
+  const box=elBy(compact?"todayScore":"weekScore");
+  if(!box)return;
+  const today=localToday(),start=trainingDateOffset(trainingWeekStart(today),compact?0:7*reportOffset);
+  const w=weekReport(start,today), m=w.model;
+  const star=w.wins.find(r=>r.best)||w.wins[0];
+  const headline=star ? (star.best?"Mejor marca reciente · ":"")+star.name : m.recorded ? (m.planned && m.completed===m.planned?"¡Completaste tu plan!":m.recorded===1?"Ya sumaste una sesión":m.recorded+" sesiones esta semana") : "Cada sesión cuenta";
+  const narrative=star?star.detail+" frente al "+shortDay(star.ref.date):m.recorded?[w.sets?w.sets+" series efectivas":"",w.core?w.core+" de core":"",m.planned?m.completed+" de "+m.planned+" previstas":""].filter(Boolean).join(" · "):"Aquí verás tus avances cuando guardes un entrenamiento.";
+  const strip=m.days.map((d,i)=>`<span class="${d.recorded.length?"hit":d.date===today?"now":""}" title="${d.date} · ${d.recorded.join(", ")||"Sin sesión"}">${"LMXJVSD"[i]}<b>${d.recorded.length?"✓":Number(d.date.slice(-2))}</b></span>`).join("");
+  const header=`<div class="scoretop"><div class="eyebrow">${compact?"Tu semana":trainingWeekRange(start,m.end)}</div>${compact?'<button onclick="openScore()">Ver ficha →</button>':`<div><button aria-label="Semana anterior" onclick="moveScore(-1)">‹</button><button ${reportOffset?"":"disabled"} aria-label="Semana siguiente" onclick="moveScore(1)">›</button></div>`}</div>
+  <h2>${escapeOption(headline)}</h2><p>${escapeOption(narrative)}</p><div class="weekdots">${strip}</div>`;
+  if(compact){box.innerHTML=header;return}
+  const p=weekReport(trainingDateOffset(start,-7),today);
+  const metric=(label,a,b,unit="")=>`<div><small>${label}</small><strong>${showNum(a)}${a==null?"":unit}</strong><small>${changeNum(a,b)}</small></div>`;
+  const goal=w.rows.find(r=>r.kind==="err"||r.kind==="keep");
+  const steps=[];
+  if(goal)steps.push(goal.name+" · "+goal.label+". Revisa las notas antes de cambiar la carga.");
+  else if(w.rows.some(r=>!r.ref))steps.push("Anota el RIR final y marca cada ejercicio al terminar para comparar el orden.");
+  if(w.days<3)steps.push("Marca los días completos de comida para obtener una referencia más representativa.");
+  else {
+    const gap=Object.keys(w.means).filter(k=>k!=="cal" && NUTRITION_GOALS[k].target>0).sort((a,b)=>w.means[a]/NUTRITION_GOALS[a].target-w.means[b]/NUTRITION_GOALS[b].target)[0];
+    if(w.means[gap]<NUTRITION_GOALS[gap].target*.9)steps.push(NUTRITION_GOALS[gap].label+" fue lo más alejado de la meta en días completos. Revisa las opciones rápidas en Hoy.");
+  }
+  if(!steps.length)steps.push("Repite las condiciones de tu última sesión para ver cómo evoluciona tu rendimiento.");
+  box.innerHTML=header+`<div class="scoregrid">${metric("Sesiones",m.recorded,p.model.recorded)}${metric("Series de fuerza",w.sets,p.sets)}${metric("Ejercicios con avance",w.wins.length,p.wins.length)}${metric("Core",w.core,p.core)}${metric("Peso medio",w.weight,p.weight," kg")}${metric("Cintura media",w.waist,p.waist," cm")}</div>
+  <p class="sub">Cambios frente a la semana anterior completa, cuando hay datos. ${m.planned?m.completed+" de "+m.planned+" sesiones del plan cubiertas.":""}</p>
+  <h3>Alimentación · ${w.days} días completos</h3><p>${w.days?Math.round(w.means.cal)+" kcal · "+showNum(w.means.prot)+" g proteína · "+showNum(w.means.carb)+" g carbohidratos · "+showNum(w.means.fat)+" g grasas por día":"Sin promedio. Los días parciales quedan fuera."}</p>
+  <h3>Para la próxima semana</h3>${steps.map(t=>"<p>• "+escapeOption(t)+"</p>").join("")}
+  <details><summary>Por ejercicio · ${w.rows.length}</summary><p class="sub">Última sesión de la semana frente a registros de hasta 8 semanas. Mismo RIR final, series, ajuste y unidad. Orden ±1 y descanso ±30 s cuando consta. Las marcas recientes requieren dos referencias a igual carga.</p>
+  ${w.rows.map(r=>`<div class="logline"><b>${escapeOption(r.name)}</b> <span class="tag ${r.kind}">${r.best?"Mejor marca reciente":r.label}</span><p>${escapeOption(r.detail)} ${r.ref?"· "+shortDay(r.ref.date)+" → "+shortDay(r.current.date):""}</p></div>`).join("")}</details>
+  <details><summary>Recuperación y tiempos</summary>${w.sessions.map(sessionSummary).join("")||"Sin sesiones"}</details>`;
+}
+
+let gymStart=0, gymTicker, focusName="", shortList=[];
+const readLocal=(k,fallback={})=>JSON.parse(localStorage.getItem(k)||"null")??fallback;
+const checks=["Sueño (h)","Energía","Estrés","Molestia muscular","Apetito"];
+function sessionSummary(s){
+  const raw=[s.sessionNotes,...s.exercises.map(e=>e.notes)].join(" ");
+  const duration=raw.match(/\[Tiempo gym: (\d+) s\]/)?.[1];
+  const time=s.split==="Core"?coreDurationFromWorkout(s)?.seconds:duration;
+  const check=readLocal("gym_feel")[s.date+"_"+s.split]||[];
+  return `<div class="logline"><b>${shortDay(s.date)} · ${escapeOption(s.split)} ${time?"· "+coreClockText(+time):""}</b><p>${escapeOption(check.map((v,i)=>v?checks[i]+" "+v:"").filter(Boolean).join(" · "))}</p></div>`;
+}
+function saveFeel(){
+  const all=readLocal("gym_feel");
+  all[elBy("gDate").value+"_"+curSplit]=Array.from(elBy("feel").querySelectorAll("select"),e=>e.value);
+  savePrivate("gym_feel",all);
+}
+function savePrivate(k,data){
+  try{localStorage.setItem(k,JSON.stringify(data));return true}
+  catch{toast("No hay espacio. Descarga un respaldo antes de continuar.");return false}
+}
+function loadSessionTools(draft){
+  if(!elBy("gymTools"))return;
+  clearInterval(gymTicker);
+  gymStart=Number(draft?.gymStart)||0;
+  focusName=draft?.focusName||"";shortList=draft?.shortList||[];
+
+  elBy("gymTools").hidden=curSplit==="Core";
+  const data=readLocal("gym_feel")[elBy("gDate").value+"_"+curSplit]||[];
+  elBy("feel").innerHTML=checks.map((title,i)=>`<label>${title}<select><option value="">Sin indicar</option>${optionsHTML(i?["Bajo","Medio","Alto"]:Array.from({length:25},(_,j)=>j/2),data[i]??"")}</select></label>`).join("");
+  if(curSplit!=="Core")tickGym();
+}
+function tickGym(){
+  clearInterval(gymTicker);
+  const update=()=>elBy("gymClock").textContent=gymStart?"Sesión · "+coreClockText(Math.max(0,Math.floor((Date.now()-gymStart)/1000))):"Iniciar sesión";
+  update();elBy("gymClock").disabled=!!gymStart||elBy("gDate").value!==localToday();
+  if(gymStart)gymTicker=setInterval(update,1000);
+}
+function beginGym(){
+  if(!gymStart&&elBy("gDate").value===localToday()){gymStart=Date.now();tickGym();saveWorkoutDraft(true)}
+}
+function gymCards(){return [...document.querySelectorAll("#exList .ex-card")]}
+function quickWorkout(){
+  if(shortList.length)shortList=[];
+  else{
+    const start=trainingWeekStart(localToday());
+    const totals=muscleVolume(workouts,start,localToday()).totals;
+    const planned=plannedMuscleVolume();
+    const used=new Set();
+    const score=c=>Object.entries(HYPERTROPHY_PLAN[c.dataset.name]?.[4]||{}).reduce((s,[m,k])=>s+(used.has(m)?0:k*Math.max(.1,1-((totals[m]?.direct||0)+(totals[m]?.indirect||0))/(planned[m]||1))),0);
+    const list=gymCards().filter(c=>c.dataset.completed!=="true" && c.dataset.status!=="❎");
+    while(list.length && shortList.length<3){
+      const c=list.sort((a,b)=>score(b)-score(a)).shift();
+      shortList.push(c.dataset.name);
+      Object.keys(HYPERTROPHY_PLAN[c.dataset.name]?.[4]||{}).forEach(m=>used.add(m));
+    }
+  }
+  focusName="";filterGym(true);saveWorkoutDraft(true);
+}
+function focusWorkout(name){focusName=name;filterGym(true);saveWorkoutDraft(true)}
+function filterGym(open=false){
+  if(!elBy("gymTools")||curSplit==="Core")return;
+  const list=gymCards(),pending=list.filter(c=>c.dataset.completed!=="true");
+  const eligible=pending.filter(c=>!shortList.length||shortList.includes(c.dataset.name));
+  if(focusName&&!eligible.some(c=>c.dataset.name===focusName))focusName=eligible[0]?.dataset.name||"";
+  elBy("focusList").innerHTML='<option value="">Vista de lista</option>'+optionsHTML(eligible.map(c=>c.dataset.name),focusName);
+  elBy("shortBtn").textContent=shortList.length?"Ver rutina completa":"Sesión corta";
+  const next=eligible.find(c=>c.dataset.name!==focusName);
+  elBy("upNext").textContent=shortList.length&&!eligible.length?"Bloque corto terminado. Ya puedes guardar.":focusName&&next?"Después · "+next.dataset.name:shortList.length?"Hasta 3 pendientes según el volumen semanal. Los datos que ya anotaste se conservan.":"";
+  for(const c of list){
+    const unfinished=[...c.querySelectorAll(".i-rep")].some(e=>e.value)&&c.dataset.completed!=="true";
+    c.hidden=focusName?focusName!==c.dataset.name:!!shortList.length&&!shortList.includes(c.dataset.name)&&!unfinished;
+    if(open&&!c.hidden&&c===(eligible.find(c=>c.dataset.name===focusName)||eligible[0]))c.open=true;
+  }
+}
+function undoMark(){
+  const card=gymCards().filter(c=>c.dataset.completed==="true").at(-1);
+  if(!card)return;
+  focusName="";card.querySelector(".complete-btn").click();card.open=true;
+}
+function pauseMark(card,index){
+  const from=card.ends?.[index];
+  if(!from)return;
+  const seconds=Math.floor((Date.now()-from)/1000);
+  if(seconds<1)return toast("Todavía no ha pasado un segundo");
+  (card.pauses??=[])[index]=seconds;
+  stopRestTimer();showPauses(card);saveWorkoutDraft(true);
+}
+function showPauses(card){
+  const reps=[...card.querySelectorAll(".i-rep")];
+  card.querySelectorAll(".pauseMark").forEach((b,i)=>{
+    b.hidden=!card.ends?.[i]||!!reps[i+1]?.value&&!card.pauses?.[i];
+    b.disabled=!!card.pauses?.[i];
+    b.textContent=b.disabled?"Pausa · "+coreClockText(card.pauses[i]):"Iniciar serie "+(i+2);
+  });
+}
+function setInfo(c){
+  const rir=[...c.querySelectorAll(".setRir")].map(e=>e.value||"-");
+  const pauses=rir.slice(1).map((_,i)=>c.pauses?.[i]||"-");
+  return [rir.some(v=>v!=="-")?"[RIR series: "+rir.join(",")+"]":"",pauses.some(v=>v!=="-")?"[Pausas s: "+pauses.join(",")+"]":""].filter(Boolean).join(" | ");
+}
+function seriesTarget(last,advice){
+  if(!last||!advice.txt.includes("+1 rep en serie"))return "";
+  const values=effectiveReps(last.reps);
+  values[values.lastIndexOf(Math.min(...values))]++;
+  return "Meta opcional · "+values.join(" / ")+" reps con "+last.weight+" "+last.unit;
+}
+function liveReference(card,history,position,rest,setup){
+  const count=+card.querySelector(".i-series").value;
+  const weight=+card.querySelector(".i-w").value;
+  return history.find(r=>usableExerciseRecord(r)&&r.unit===card.dataset.unit&&exerciseSetup(r)===setup&&
+    +r.weight===weight&&effectiveReps(r.reps).length===count&&readWorkoutPosition(r)&&Math.abs(readWorkoutPosition(r)-position)<=1&&
+    exerciseRest(r)&&Math.abs(exerciseRest(r)-rest)<=30&&exerciseRir(r)!==null&&r.status!=="❎"&&r.status!=="📉");
+}
+
+let quickChoices=[];
+const quickRecipes=[
+  ["Leche y plátano",["Leche Lala 100 sin lactosa UHT +Proteína 54 g por litro",250],["Plátano",1]],
+  ["Yogur con fruta",["Yogur griego natural descremado por peso",125],["Plátano",1]],
+  ["Colación de bolsillo",["Cacahuates naturales sin sal",25],["Plátano",1]],
+  ["Vaso de leche",["Leche Lala 100 sin lactosa UHT +Proteína 54 g por litro",200]],
+  ["Licuado con avena",["Leche Lala 100 sin lactosa UHT +Proteína 54 g por litro",250],["Plátano",1],["Avena seca en hojuelas",30]],
+  ["Pan con crema de cacahuate",["Pan integral de caja",2],["Mantequilla de maní natural",2]],
+  ["Yogur con almendras",["Yogur griego natural descremado por peso",100],["Almendras naturales",20]],
+  ["Licuado con crema de cacahuate",["Leche Lala 100 sin lactosa UHT +Proteína 54 g por litro",300],["Plátano",1],["Avena seca en hojuelas",40],["Mantequilla de maní natural",2]]
+];
+function quickMeals(mode,location,remaining,window){
+  const avoided=nutritionPreferences.skipRecipes||[];
+  const frequent=new Set(frequentFoods().map(r=>foodKey(r.item?.name||r.name||"")));
+  quickChoices=quickRecipes.flatMap(([name,...ingredients],i)=>{
+    if(avoided.includes(name)||location==="school"&&i>3||mode==="light"&&[4,5,7].includes(i))return [];
+    const items=simpleMealPortions(ingredients);
+    if(items.length!==ingredients.length)return [];
+    const total=nutritionTotals(items);
+    const target=Math.min(remaining.cal,mode==="light"?240:window.limit);
+    const score=Object.keys(remaining).reduce((s,k)=>{
+      const need=k==="cal"?target:remaining[k];
+      return s+(Math.min(total[k],need)-Math.max(total[k]-need,0)*.6)/Math.max(1,NUTRITION_GOALS[k].target);
+    },0)+items.filter(r=>frequent.has(foodKey(r.name))).length*.035;
+    return [{name,items,total,score}];
+  }).sort((a,b)=>b.score-a.score);
+  if(quickChoices.length)quickChoices.push(...quickChoices.splice(0,mealRefreshCount%quickChoices.length));
+  return quickChoices.slice(0,2).map(({name,items,total},i)=>`<div class="logline"><strong>${name}</strong><p>${items.map(r=>escapeOption(r.name.replace(/\(100 (g|ml)\)$/,"")+" · "+foodQuantityText(r))).join("<br>")}</p><p class="sub">${nutritionAmountsHTML(total)}</p><div class="flexmini"><button class="pill" onclick="logQuick(${i})">Registrar todo</button><button class="pill" onclick="hideRecipe(${i})">No me apetece</button></div></div>`).join("")+
+    (avoided.length?'<button class="pill" onclick="hideRecipe(-1)">Restaurar opciones ocultas</button>':"");
+}
+function hideRecipe(i){
+  saveNutritionPreferences({skipRecipes:i<0?[]:[...(nutritionPreferences.skipRecipes||[]),quickChoices[i].name]});
+  resetEasy();
+}
+function resetEasy(){lastMealRender="";mealRefreshCount=0;renderToday()}
+function logQuick(i){
+  const recipe=quickChoices[i],date=localToday();
+  if(!confirm("¿Añadir "+recipe.name+" al registro de hoy? "+Math.round(recipe.total.cal)+" kcal."))return;
+  if(enqueueOperations(recipe.items.map(item=>({date,type:"nutrition",payload:{...item,id:newRecordId()}})))){
+    renderNut();renderToday();toast("Comida registrada");
+  }
+}
+const bodyNames=["Brazo","Pecho","Muslo","Pantorrilla"];
+function bodySave(event){
+  event.preventDefault();
+  const key=elBy("bodyKey").value, date=elBy("bodyDay").value, value=elBy("bodyValue").valueAsNumber;
+  const all=readLocal("gym_body");
+  if(all[key]?.some(r=>r.date===date)&&!confirm("¿Sustituir la medida de este día?"))return;
+  all[key]=mergeMeasurements("value",all[key]||[],[{date,value}]);
+  if(savePrivate("gym_body",all)){logHistory({date,label:key+" · "+value+" cm"});elBy("bodyValue").value="";extraCharts();toast("Medida guardada en este dispositivo")}
+}
+function coreSeries(s,metric){
+  if(metric==="total"){const t=coreDurationFromWorkout(s);return t&&!t.partial?t.seconds:null}
+  const moves=CORE_MOVES.map(m=>s.exercises.find(e=>e.name===m.name)?.reps?.split(/,\s*/)||[]);
+  const sum=(str,unit)=>{
+    if(!str)return null;
+    const old=str.match(/^(\d+) × (\d+) s$/);
+    if(old&&unit==="s")return +old[1]*+old[2];
+    const matches=[...str.matchAll(new RegExp("(\\d+) "+unit,"g"))];
+    return matches.length?matches.reduce((a,m)=>a+Number(m[1]),0):null;
+  };
+  const values=metric.startsWith("round")?moves.slice(0,5).map(parts=>sum(parts[+metric.at(-1)],"s")):
+    moves[+metric[0]].map(str=>sum(str,metric.slice(1)));
+  return values.length===(metric.startsWith("round")?5:3)&&values.every(x=>x!=null)?values.reduce((a,b)=>a+b,0):null;
+}
+function extraCharts(){
+  if(!elBy("bodyKey"))return;
+  const metric=elBy("coreMetric").value, key=elBy("bodyKey").value;
+  const graph=(id,rows,label,unit)=>renderTrendChart(id,rows,{label,unit,empty:"Aún no hay registros de este tipo en el periodo."});
+  graph("bodyTrend",readLocal("gym_body")[key]||[],key,"cm");
+  graph("coreTrend",workouts.filter(s=>s.split==="Core"&&s.date).map(s=>({date:s.date,value:coreSeries(s,metric)})).filter(r=>r.value!==null).sort((a,b)=>a.date.localeCompare(b.date)),"Core",metric.endsWith("reps")?"reps":"s");
+  graph("weightMean",weights.map(r=>({date:r.date,value:averageOf(weights.filter(t=>t.date<=r.date&&t.date>=trainingDateOffset(r.date,-6)).map(t=>t.weight))})),"Media móvil de 7 días","kg");
+  const from=elBy("bodyFrom").value,to=elBy("bodyTo").value;
+  compareTrends(from,to);
+  elBy("bodyCompare").innerHTML=from>to?"Revisa las fechas":[["Peso",weights,"weight"],["Cintura",waists,"waist"],...bodyNames.map(n=>[n,readLocal("gym_body")[n]||[],"value"])].map(([name,rows,k])=>{
+    const range=rows.filter(r=>r.date>=from&&r.date<=to),a=range[0],b=range.at(-1);
+    return !a?"":`<p>${name} · ${shortDay(a.date)} ${showNum(a[k])} ${a===b?"":"→ "+shortDay(b.date)+" "+showNum(b[k])+changeNum(b[k],a[k])} ${k==="weight"?"kg":"cm"}</p>`;
+  }).join("")||"Sin mediciones en estas fechas.";
+}
+function volumeInsight(){
+  const box=elBy("volumeInsight");if(!box)return;
+  const today=localToday(),start=trainingDateOffset(today,-6);
+  const w=weekReport(start,today),totals=muscleVolume(workouts,start,today).totals;
+  box.innerHTML=showMuscles(totals,plannedMuscleVolume())+Object.entries(plannedMuscleVolume()).map(([muscle,plan])=>{
+    const volume=(totals[muscle]?.direct||0)+(totals[muscle]?.indirect||0);
+    const list=w.rows.filter(r=>HYPERTROPHY_PLAN[r.name]?.[4]?.[muscle]===1);
+    const wins=list.filter(r=>r.kind==="up").length, alerts=list.filter(r=>["err","keep"].includes(r.kind)).length;
+    return `<div class="logline"><b>${escapeOption(muscle)}</b> · ${volume} / ${plan} series <progress value="${Math.min(volume,plan)}" max="${plan}"></progress><small>${wins?wins+" con avance · ":""}${alerts?alerts+" por revisar":list.filter(r=>r.ref).length+" ejercicios comparables"}</small></div>`;
+  }).join("");
+}
+function localSnapshot(){
+  const today=localToday();
+  if(!workouts.length&&!Object.keys(nutLogs).length)return;
+  if(localStorage.getItem("gym_snapshot_day")===today)return;
+  try{
+    const key=[0,1,2].map(i=>"gym_snapshot_"+i).sort((a,b)=>(readLocal(a).date||"").localeCompare(readLocal(b).date||""))[0];
+    localStorage.setItem(key,JSON.stringify({date:today,workouts,meals:nutLogs,weights,waists,body:readLocal("gym_body"),feel:readLocal("gym_feel"),nutritionPreferences,trainingPlans:readTrainingPlans()}));
+    localStorage.setItem("gym_snapshot_day",today);
+  }catch{elBy("snapshotInfo").textContent="Sin espacio para el respaldo local."}
+}
+function listCopies(){
+  elBy("snapshots").innerHTML=[0,1,2].map(i=>{const d=readLocal("gym_snapshot_"+i).date;return d?`<button class="pill" onclick="exportCopy(${i})">${escapeOption(d)} ↓</button>`:""}).join("");
+}
+function exportCopy(i){
+  const a=document.createElement("a"),raw=localStorage.getItem("gym_snapshot_"+i);
+  if(!raw)return;
+  a.href=URL.createObjectURL(new Blob([raw],{type:"application/json"}));a.download="Gym-"+JSON.parse(raw).date+".json";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);
+}
+
+// El visor no escribe fotos en Sheets ni en el respaldo.
+function previewPhoto(input){
+  const img=input.parentNode.querySelector("img");
+  if(img.src)URL.revokeObjectURL(img.src);
+  img.removeAttribute("src");
+  if(input.files[0])img.src=URL.createObjectURL(input.files[0]);
+}
+function clearPhotos(){
+  elBy("photoPair").querySelectorAll("input").forEach(i=>{i.value="";previewPhoto(i)});
+}
+function showMuscles(totals,planned){
+  const shape=(back)=> {
+    const zone=(key,path)=>{
+      const v=totals[key],n=(v?.direct||0)+(v?.indirect||0);
+      const color=n===0?"#dce4ed":n>=planned[key]?"#0070c9":n>=planned[key]*.5?"#4aa6ea":"#a5d7ff";
+      return `<path fill="${color}" d="${path}"><title>${key} · ${n} series</title></path>`;
+    };
+    const side=zone(back?"Deltoides posterior":"Deltoides lateral","M24 34 Q10 34 10 51 L21 49Z")+
+      zone(back?"Tríceps":"Bíceps","M10 51 L21 49 17 72 7 69Z")+
+      (back?zone("Espalda alta","M24 34 L40 28 40 60 22 48Z")+zone("Dorsales","M22 48 L40 60 34 82 26 74Z")+zone("Glúteos","M24 90 Q20 102 23 112 L39 110 40 92Z"):
+      zone("Pectoral","M24 34 L40 37 40 58 Q29 61 21 49Z")+zone("Aductores","M31 107 L40 109 37 143Z"))+
+      zone(back?"Isquiotibiales":"Cuádriceps",back?"M23 112 L39 110 36 149 25 149Z":"M21 105 L31 107 37 149 24 149Z")+
+      zone("Pantorrillas","M25 154 Q19 168 29 188 L35 188 36 154Z");
+    return `<svg viewBox="0 0 80 205" width="100" aria-hidden="true" stroke="white" stroke-width="1"><g fill="#edf1f6"><ellipse cx="40" cy="14" rx="10" ry="13"/><path d="M34 22H46L49 32 60 40 55 90 60 108 40 114 20 108 25 90 20 40 31 32Z M7 69L17 72 6 103H1Z M73 69L63 72 74 103H79Z M24 145H37V200H20L28 188Z M56 145H43V200H60L52 188Z"/></g>${side}<g transform="translate(80,0) scale(-1,1)">${side}</g></svg>`;
+  };
+  return '<div style="display:flex;justify-content:space-evenly">'+shape(false)+shape(true)+'</div><p class="sub">Vista frontal y posterior. Un azul más intenso indica mayor proporción del plan cubierto.</p>';
+}
+function alternative(btn){
+  const current=btn.closest(".ex-card"),direct=name=>Object.entries(HYPERTROPHY_PLAN[name]?.[4]||{}).filter(([,v])=>v===1).map(([m])=>m);
+  const others=gymCards().filter(c=>c!==current&&c.dataset.completed!=="true"&&c.dataset.status!=="❎");
+  const same=others.find(c=>direct(c.dataset.name).some(m=>direct(current.dataset.name).includes(m)));
+  const next=same||others[0];
+  if(!next)return toast("Ya no quedan otros ejercicios pendientes");
+  if(!confirm((same?"Otra opción para el mismo grupo":"Puedes adelantar otro ejercicio")+" · "+next.dataset.name+". ¿Abrirlo y dejar el actual pendiente?"))return;
+  shortList=[];focusWorkout(next.dataset.name);
+}
+function logHistory(entry){
+  const history=readLocal("gym_changes",[]);
+  savePrivate("gym_changes",[{...entry,when:new Date().toISOString()},...history].slice(0,30));
+}
+function changeList(){
+  const rows=readLocal("gym_changes",[]);
+  elBy("changes").innerHTML=rows.map((r,i)=>`<div class="logline">${escapeOption(r.date)} · ${escapeOption(r.label)}<p class="sub">${escapeOption(r.info||"")}</p>${r.removed?'<button class="pill" onclick="recoverFood('+i+')">Recuperar</button>':""}</div>`).join("")||"Sin cambios en este navegador.";
+}
+function recoverFood(i){
+  const list=readLocal("gym_changes",[]),entry=list[i];
+  if(!entry?.removed||!confirm("¿Volver a registrar "+entry.removed.name+" el "+entry.date+"?"))return;
+  if(!enqueue({type:"nutrition",date:entry.date,payload:{...entry.removed,id:newRecordId()}}))return;
+  delete entry.removed;entry.label+=" · Recuperado";savePrivate("gym_changes",list);changeList();renderNut();
+}
+function compareTrends(from,to){
+  const subset=workouts.filter(s=>s.date>=from&&s.date<=to&&s.split!=="Core");
+  const wins=new Map();
+  for(const s of subset)for(const e of s.exercises){
+    const name=canonicalExerciseName(e.name);
+    if(!HYPERTROPHY_PLAN[name])continue;
+    const signal=progressSignal({...calibratedPlateLoad(e),date:s.date},recentExerciseRecords(name,s.split,s.date));
+    if(signal.kind==="up")wins.set(s.date,(wins.get(s.date)||0)+1);
+    else if(signal.ref&&!wins.has(s.date))wins.set(s.date,0);
+  }
+  const series=[["Peso · kg","#0071e3",weights.map(r=>[r.date,r.weight])],["Cintura · cm","#00856b",waists.map(r=>[r.date,r.waist])],["Ejercicios con avance","#8455bf",[...wins].sort()]];
+  const span=Math.max(1,Date.parse(to)-Date.parse(from));
+  elBy("joinedTrends").innerHTML=series.map(([name,color,points])=>{
+    const rows=points.filter(([d])=>d>=from&&d<=to);
+    if(!rows.length)return "";
+    const values=rows.map(([,v])=>v),min=Math.min(...values),max=Math.max(...values);
+    const xy=rows.map(([d,v])=>[5+290*(Date.parse(d)-Date.parse(from))/span, max===min?24:44-40*(v-min)/(max-min)]);
+    return `<p class="sub">${name} · ${showNum(min)} – ${showNum(max)}</p><svg role="img" aria-label="${name}" viewBox="0 0 300 48"><polyline fill="none" stroke="${color}" stroke-width="2" points="${xy.join(" ")}"/>${xy.map(([x,y],i)=>`<circle cx="${x}" cy="${y}" r="3" fill="${color}"><title>${rows[i].join(" · ")}</title></circle>`).join("")}</svg>`;
+  }).join("");
+}
 </script>
 </body>
 </html>
