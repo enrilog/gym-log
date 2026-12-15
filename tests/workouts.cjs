@@ -178,3 +178,14 @@ const sessions = backend.readWorkoutsFromSheet({ getDataRange: () => ({ getValue
 assert.equal(frontend.exerciseVolume(sessions[0].exercises[0]), 855);
 assert.equal(sessions[0].exercises[0].reps, exercise.reps);
 console.log('OK: planificación por ejercicio, volumen muscular, doble progresión, orden, recuperación, borradores y temporizador.');
+
+for (const [name,weight,expected] of [
+  ["Chest press vertical en máquina",30,20],
+  ["Femoral sentado en máquina",40,30],
+  ["Máquina hack horizontal",84,74],
+  ["Bíceps predicador en máquina",30,25],
+  ["Levantamiento horizontal hombros unilateral en polea",14,10]
+]) assert.equal(frontend.warmupGuide(name,weight,"kg").weight,expected);
+assert.equal(frontend.warmupGuide("Fly pecho en máquina",55,"kg",5).weight,45);
+assert.equal(frontend.warmupGuide("Fly pecho en máquina",4,"kg").weight,undefined);
+assert.match(frontend.warmupGuide("Fly pecho en máquina",100,"lbs",5).text,/80 lbs × 5–6 reps · RIR 4/);

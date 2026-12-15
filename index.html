@@ -153,6 +153,8 @@
     .ex-card.completed .complete-btn {background:var(--ok-bg);border-color:#c8e5d3;color:var(--ok);}
     .ex-card.completed .ex-number {background:var(--ok-bg);color:var(--ok);}
     .warmup-row {margin:16px 0;padding:14px;background:var(--input);border-radius:12px;}
+    .warm-guide {margin:6px 0 10px;color:#12538d;font-size:14px;font-weight:600}
+    .warm-apply[hidden]{display:none}
     .warmup-row .row2 {margin-top:10px;}
     .workout-progress {margin:0 4px 14px;}
     .exercise-body {padding:0 20px 20px;border-top:1px solid #f2f2f5;} .tags {display:flex;gap:6px;flex-wrap:wrap;margin:16px 0;}
@@ -1896,7 +1898,8 @@ function nextWorkoutAdvice(sessions, date, split, targetRir, steps) {
     const plan = exercisePlan(name);
     const advice = getAdvice(last, Number(steps[loadStepKey(name, last.unit)]), targetRir, plan, { history });
     const rest = Math.max(restSeconds(plan.rest), advice.recommendedRest || 0);
-    return { name, target: exerciseTargetText(plan, targetRir, rest), action: advice.txt };
+    return { name, target: exerciseTargetText(plan, targetRir, rest), action: advice.txt,
+      warm: last.status==="❎"?"":warmupGuide(name,advice.recommendedWeight??last.weight,last.unit,steps[loadStepKey(name,last.unit)]).text };
   });
 }
 
@@ -1910,8 +1913,8 @@ function renderNextWorkoutRecommendations() {
   panel.hidden = !suggestions.length;
   if (!suggestions.length) return;
   document.getElementById("nextWorkoutReference").textContent = `A partir de la sesión de ${trainingSplitLabel(curSplit)} del ${date}.`;
-  document.getElementById("nextWorkoutExercises").innerHTML = suggestions.map(({ name, target, action }) => `
-    <li><strong>${escapeOption(name)}</strong><p>${escapeOption(target)}</p><p class="sub">${escapeOption(action)}</p></li>`).join("");
+  document.getElementById("nextWorkoutExercises").innerHTML = suggestions.map(({ name, target, action, warm }) => `
+    <li><strong>${escapeOption(name)}</strong><p>${escapeOption(target)}</p><p class="sub">${escapeOption(action)}</p>${warm?`<p class="sub">Aproximación · ${escapeOption(warm)}</p>`:""}</li>`).join("");
 }
 
 function refreshExerciseAdvice(card, last, history) {
@@ -1919,7 +1922,8 @@ function refreshExerciseAdvice(card, last, history) {
   history ??= recentExerciseRecords(card.dataset.name, curSplit, date);
   if (last === undefined) last = history[0] || null;
   const steps = JSON.parse(localStorage.getItem(LOAD_STEPS_KEY) || "{}");
-  const unit = last?.unit || card.dataset.unit;
+  const unit = card.dataset.unit;
+  paintWarmup(card,steps[loadStepKey(card.dataset.name,unit)]);
   const step = card.querySelector(".i-step");
   step.value = steps[loadStepKey(card.dataset.name, unit)] || "";
   step.setAttribute("aria-label", `Incremento mínimo disponible en ${unit}`);
@@ -1970,7 +1974,7 @@ function saveLoadStep(input) {
   if (!input.validity.valid) return;
   const card = input.closest(".ex-card");
   const last = recentExerciseRecords(card.dataset.name, curSplit, document.getElementById("gDate").value || localToday())[0];
-  const key = loadStepKey(card.dataset.name, last?.unit || card.dataset.unit);
+  const key = loadStepKey(card.dataset.name,card.dataset.unit);
   const steps = JSON.parse(localStorage.getItem(LOAD_STEPS_KEY) || "{}");
   if (input.value) steps[key] = input.valueAsNumber;
   else delete steps[key];
@@ -1979,12 +1983,48 @@ function saveLoadStep(input) {
   renderNextWorkoutRecommendations();
 }
 
-function warmupTxt(w, u) {
-  const v = parseFloat(w) || 0;
-  if (u === "lbs") return `Aprox: ${Math.max(5, Math.round(v - 20))}–${Math.max(5, Math.round(v - 10))} lbs (~${(v / 2.2046).toFixed(1)} kg)`;
-  return `Aprox: ${Math.max(2, Math.round(v - 10))}–${Math.max(2, Math.round(v - 4))} kg`;
+// Fracción de la carga seleccionada y repeticiones orientativas para una serie de preparación.
+const WARMUP_GUIDES = {
+  "Chest press vertical en máquina": [2/3,"6–8"],
+  "Jalón de espalda con barra en polea": [.8,"5–6"],
+  "Remo cerrado en máquina": [.8,"5–6"],
+  "Bíceps predicador en máquina": [5/6,"4–5"],
+  "Fly pecho en máquina": [.8,"5–6"],
+  "Levantamiento horizontal hombros unilateral en polea": [.7,"5–6"],
+  "Máquina hack horizontal": [.85,"4–6"],
+  "Femoral sentado en máquina": [.75,"5–6"],
+  "Gemelos en máquina hack horizontal": [.85,"6–8"]
+};
+function warmupGuide(name,weight,unit,step=0){
+  const w=Number(weight);
+  if(!(w>0)||!Number.isFinite(w))return {text:"Selecciona tu carga de trabajo para ver la sugerencia."};
+  const [ratio,reps]=WARMUP_GUIDES[name]||[.8,"5–6"];
+  const factor=unit==="lbs"?2.20462:1;
+  const jump=Number(step)>0?Number(step):.5;
+  const minSteps=Math.ceil(4*factor/jump);
+  const maxSteps=Math.min(Math.floor(10*factor/jump),Math.ceil(w/jump)-1);
+  const hint=" × "+reps+" reps · RIR 4 o más";
+  if(maxSteps<minSteps)return {text:"Usa una carga más ligera disponible"+hint};
+  const count=Math.min(maxSteps,Math.max(minSteps,Math.round(w*(1-ratio)/jump)));
+  const suggested=Number((w-count*jump).toFixed(2));
+  if(suggested<=0 || suggested>=w)return {text:"Usa una carga más ligera disponible"+hint};
+  return {weight:suggested,text:suggested+" "+unit+hint};
 }
-
+function paintWarmup(card,step){
+  const guide=warmupGuide(card.dataset.name,card.querySelector(".i-w").value,card.dataset.unit,step);
+  const hint=card.querySelector(".warm-guide");
+  const button=card.querySelector(".warm-apply");
+  const field=card.querySelector(".i-warm-weight");
+  const blocked=card.dataset.status==="❎";
+  hint.textContent=blocked?"Revisa la molestia antes de continuar.":"Sugerencia · "+guide.text;
+  button.hidden=blocked||!guide.weight||field.value!=="";
+  button.onclick=()=>{
+    if(field.value!==""||!guide.weight)return;
+    ensureWeightOption(field,guide.weight);
+    field.value=String(guide.weight);
+    field.dispatchEvent(new Event("change",{bubbles:true}));
+  };
+}
 function changeSplit(s) {
   saveWorkoutDraft();
   activeDraftKey = "";
@@ -2027,7 +2067,7 @@ function saveWorkoutDraft(markActivity = false) {
     reps: [...card.querySelectorAll(".i-rep")].map(el => el.value)
   }));
   const old = JSON.parse(localStorage.getItem(activeDraftKey) || "null");
-  localStorage.setItem(activeDraftKey, JSON.stringify({ exercises, gymStart,focusName,shortList,updatedAt: markActivity ? Date.now() : old?.updatedAt,
+  localStorage.setItem(activeDraftKey, JSON.stringify({ exercises, manualWarmup:true, gymStart,focusName,shortList,updatedAt: markActivity ? Date.now() : old?.updatedAt,
     rir: document.getElementById("gRir").value,
     rest: document.getElementById("gRest").value,
     notes: document.getElementById("gNotes").value
@@ -2197,7 +2237,7 @@ function handleWorkoutChange(event) {
   if(input===finalRir)setting.value=input.value?"RIR "+input.value:"";
   if(input===setting)finalRir.value=input.value.replace("RIR ","");
   if(input.classList.contains("i-series"))setting.value=finalRir.value?"RIR "+finalRir.value:"";
-  if (["i-series", "i-rest", "i-mode", "i-setup","i-w"].some(field => input.classList.contains(field))) refreshExerciseAdvice(card);
+  if (["i-series", "i-rest", "i-mode", "i-setup","i-w","i-warm-weight"].some(field => input.classList.contains(field))) refreshExerciseAdvice(card);
   if (card.dataset.completed === "true" && reps.some(el => el.value === "")) {
     card.dataset.completed = "false";
     delete card.dataset.completionOrder;
@@ -2275,6 +2315,7 @@ function renderExList() {
       Object.entries(saved.values).forEach(([className, value]) => {
         const field = card.getElementsByClassName(className)[0];
         if (!field) return;
+        if(className==="i-warm-weight" && !draft.manualWarmup && !saved.values["i-warm-rep"] && !saved.values["i-warm-rir"] && Number(value)===Math.max(0,Math.round(Number(saved.values["i-w"])-(saved.unit==="lbs"?15:7))))return;
         if (["i-w", "i-warm-weight"].includes(className) && value) ensureWeightOption(field, value);
         field.value = value;
 
@@ -2602,7 +2643,7 @@ function makeExCard(name, defU, setup, warn) {
     <div class="exercise-body">
     <div class="tags">
       <span class="tag advice-tag"></span>
-      <span class="tag w-tag">${warmupTxt(w, u)}</span>
+
       ${setup.includes("2:1") ? `<span class="tag">Doble polea (2:1)</span>` : ""}
       ${warn ? `<span class="tag err">${warn}</span>` : ""}
     </div>
@@ -2621,7 +2662,7 @@ function makeExCard(name, defU, setup, warn) {
       <div>
         <label>Peso en Placas / Efectivo</label>
         <div class="w-box">
-          <select class="i-w" aria-label="Peso" onchange="updWarm(this)">${optionsHTML([...new Set([Number(w), ...Array.from({ length: 1001 }, (_, i) => i / 2)])].sort((a,b) => a-b), w)}</select>
+          <select class="i-w" aria-label="Peso">${optionsHTML([...new Set([Number(w), ...Array.from({ length: 1001 }, (_, i) => i / 2)])].sort((a,b) => a-b), w)}</select>
           <div class="u-tog">
             <button type="button" class="u-btn unit-kg ${u==='kg'?'active':''}" onclick="setU(this,'kg');saveWorkoutDraft(true)">kg</button>
             <button type="button" class="u-btn unit-lbs ${u==='lbs'?'active':''}" onclick="setU(this,'lbs');saveWorkoutDraft(true)">lbs</button>
@@ -2633,8 +2674,11 @@ function makeExCard(name, defU, setup, warn) {
         <select class="i-series" aria-label="Número de series efectivas" onchange="renderRepSelectors(this.closest('.ex-card'))">${optionsHTML([1, 2, 3, 4, 5, 6], plan.series)}</select>
       </div>
     </div>
-    <div class="warmup-row"><b>Serie 0 · Aproximación</b><div class="row2">
-      <div><label>Peso (<span class="warm-unit">${u}</span>)</label><select class="i-warm-weight" aria-label="Peso de serie 0">${optionsHTML(Array.from({ length: 1001 }, (_, i) => i / 2), Math.max(0, Math.round(w - (u === 'lbs' ? 15 : 7))))}</select></div>
+    <div class="warmup-row"><b>Serie 0 · Aproximación</b>
+    <p class="warm-guide" aria-live="polite"></p>
+    <button type="button" class="pill warm-apply" hidden>Usar peso sugerido</button>
+    <div class="row2">
+      <div><label>Peso (<span class="warm-unit">${u}</span>)</label><select class="i-warm-weight" aria-label="Peso de serie 0"><option value="">Sin registrar</option>${optionsHTML(Array.from({ length: 1001 }, (_, i) => i / 2), "")}</select></div>
       <div><label>Repeticiones</label><select class="i-warm-rep" aria-label="Repeticiones de serie 0"><option value="">Sin aproximación registrada</option>${optionsHTML(Array.from({ length: 40 }, (_, i) => i + 1), '')}</select></div>
     </div><label>RIR de aproximación · opcional<select class="i-warm-rir"><option value="">Sin estimar</option>${optionsHTML([0,1,2,3,4],"")}<option value="5">5 o más</option></select></label>
     <p class="sub">¿Cuántas repeticiones más habrías podido hacer? Se registra aparte del RIR de trabajo.</p></div>
@@ -2707,16 +2751,12 @@ function renderExerciseCurrent(card) {
     `${card.querySelector(".i-w").value} ${card.dataset.unit} · ${reps.join(" / ")} reps`;
 }
 
-function updWarm(el) {
-  const c = el.closest(".ex-card");
-  c.querySelector(".w-tag").textContent = warmupTxt(el.value, c.dataset.unit);
-}
 function setU(btn, u) {
   const c = btn.closest(".ex-card");
   c.dataset.unit = u;
   c.querySelectorAll(".u-btn").forEach(b => b.classList.remove("active"));
   btn.classList.add("active");
-  c.querySelector(".w-tag").textContent = warmupTxt(c.querySelector(".i-w").value, u);
+
   c.querySelector(".warm-unit").textContent = u;
   refreshExerciseAdvice(c);
   renderExerciseCurrent(c);
@@ -2753,6 +2793,15 @@ function saveWorkout() {
   const exercises = [];
   const offset = workoutOrderOffset(date);
   const cards = [...document.querySelectorAll("#exList .ex-card")];
+  for(const c of cards){
+    const hasWeight=c.querySelector(".i-warm-weight").value!=="";
+    const hasReps=c.querySelector(".i-warm-rep").value!=="";
+    if(hasWeight!==hasReps||(!hasReps&&c.querySelector(".i-warm-rir").value!=="")){
+      focusName="";shortList=[];filterGym();c.open=true;
+      c.querySelector(".warmup-row").scrollIntoView({block:"center"});
+      return toast("Completa el peso y las repeticiones de la serie 0 o deja sus campos vacíos.");
+    }
+  }
   cards.sort((a, b) => completionOrder(a) - completionOrder(b));
   cards.forEach(c => {
     const selections = [...c.querySelectorAll(".i-rep")].map(el => el.value);
