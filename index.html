@@ -210,7 +210,12 @@
 .tools .row2{grid-template-columns:repeat(2,minmax(0,1fr))}.tools label,.tools div{min-width:0}
 .pauseMark{margin-top:6px;padding:8px;font-size:12px}.ex-card[hidden],.pauseMark[hidden],#gymTools[hidden]{display:none!important}
 .refline{font-size:13px;color:#155488;background:#eef6ff;border-radius:12px;padding:10px;margin-bottom:12px}.refline:empty{display:none}
-</style>
+  .coreCounts{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+  .coreCounts span{background:#edf6ff;color:#14518b;font-size:13px;padding:6px 10px;border-radius:11px}
+  #muscleVolume h3{font-size:16px;margin:16px 0 6px}
+  #gymBudget{margin:5px 0 12px}
+  @media(max-width:420px){.muscle-volume-table{font-size:12px}.muscle-volume-table th,.muscle-volume-table td{padding:6px 2px}}
+  </style>
 </head>
 <body>
 
@@ -315,7 +320,7 @@
     </div>
 <details class="card tools"><summary>¿Cómo llegas hoy? · Opcional</summary><div class="row2" id="feel" onchange="saveFeel()"></div><p class="sub">Solo en este dispositivo. Consulta tus respuestas en la ficha semanal.</p></details>
 <div class="card tools" id="gymTools"><div class="flexmini"><button class="pill" id="gymClock" onclick="beginGym()">Iniciar sesión</button><button class="pill" id="shortBtn" onclick="quickWorkout()">Sesión corta</button></div>
-<label>Concentración · elige el ejercicio en curso<select id="focusList" onchange="focusWorkout(this.value)"></select></label>
+<p class="sub" id="gymBudget">Objetivo de gimnasio · 90 min</p><label>Concentración · elige el ejercicio en curso<select id="focusList" onchange="focusWorkout(this.value)"></select></label>
 <p class="sub" id="upNext"></p><button class="pill" onclick="undoMark()">Deshacer último completado</button>
 <details><summary>Cómo medir las pausas</summary><p class="sub">Registra las repeticiones al terminar. Pulsa Iniciar serie justo antes de la siguiente para medir el descanso. La sesión empieza al pulsar Iniciar sesión o al anotar la primera serie y termina al guardar.</p></details></div>
     <div class="rest-timer" id="restTimer" hidden>
@@ -2631,7 +2636,8 @@ function makeExCard(name, defU, setup, warn) {
     <div class="warmup-row"><b>Serie 0 · Aproximación</b><div class="row2">
       <div><label>Peso (<span class="warm-unit">${u}</span>)</label><select class="i-warm-weight" aria-label="Peso de serie 0">${optionsHTML(Array.from({ length: 1001 }, (_, i) => i / 2), Math.max(0, Math.round(w - (u === 'lbs' ? 15 : 7))))}</select></div>
       <div><label>Repeticiones</label><select class="i-warm-rep" aria-label="Repeticiones de serie 0"><option value="">Sin aproximación registrada</option>${optionsHTML(Array.from({ length: 40 }, (_, i) => i + 1), '')}</select></div>
-    </div></div>
+    </div><label>RIR de aproximación · opcional<select class="i-warm-rir"><option value="">Sin estimar</option>${optionsHTML([0,1,2,3,4],"")}<option value="5">5 o más</option></select></label>
+    <p class="sub">¿Cuántas repeticiones más habrías podido hacer? Se registra aparte del RIR de trabajo.</p></div>
     <div class="rep-selectors row2" style="margin-bottom:10px;"></div>
     <details class="advanced"><summary>Ajustes · RIR, descanso y carga</summary><div class="row2" style="margin-bottom:6px;">
       <div>
@@ -2761,11 +2767,13 @@ function saveWorkout() {
     const exRest = c.querySelector(".i-rest").value.trim();
     const exSetup = [c.querySelector(".i-mode").value, c.querySelector(".i-setup").value].join(" · ");
     const warmupNote = warmup ? `[Serie 0: ${warmup.weight} ${warmup.unit} x ${warmup.reps}]` : "";
+    const warmRir=c.querySelector(".i-warm-rir").value;
+    const effortNote=warmup && warmRir!=="" ? "[RIR aprox: "+warmRir+"]" : "";
     const order = completionOrder(c);
     const positionNote = Number.isFinite(order) ? `[Posición: ${offset + order}]` : "";
     const note = c.querySelector(".i-note").value.trim();
     const exerciseNote = note ? `Nota del ejercicio: ${JSON.stringify(note)}` : "";
-    const combinedExNotes = [exSetup, exRir, exRest, warmupNote, positionNote,setInfo(c), exerciseNote].filter(Boolean).join(" | ");
+    const combinedExNotes = [exSetup, exRir, exRest, warmupNote,effortNote, positionNote,setInfo(c), exerciseNote].filter(Boolean).join(" | ");
 
     exercises.push({
       name: c.dataset.name,
@@ -4340,29 +4348,94 @@ function trainingWeekModel(sessions, plan, start, today) {
   return { start, end, days, planned, recorded, completed: planned - totalSessions(remaining), nextSplit, remaining };
 }
 
+// Una vuelta bilateral cuenta una vez por grupo. La duración no determina el esfuerzo.
+const CORE_TARGETS = new Map([
+  ["Superman a mano cambiada","Extensores de columna"],
+  ["Plancha con manos","Abdomen frontal"],
+  ["Plancha con codos","Abdomen frontal"],
+  ["Plancha inclinada","Oblicuos"],
+  ["Puente de isquios","Isquiotibiales"],
+  ["Puente de glúteos","Glúteos"]
+]);
+const CORE_GROUPS = new Set(CORE_TARGETS.values());
+function countCoreRounds(exercise) {
+  const positive = "[1-9]\\d*";
+  const pattern = exercise.name === "Plancha inclinada" ? positive+" s izq\\. / "+positive+" s der\\." :
+    exercise.name === "Superman a mano cambiada" ? "(?:3 × "+positive+" s|"+positive+" reps · "+positive+" s totales)" :
+    positive + (exercise.name === "Puente de glúteos" ? " (?:s|reps)" : " s");
+  const valid = new RegExp("^"+pattern+"$");
+  return String(exercise.reps).split(",").filter(part=>valid.test(part.trim())).length;
+}
+function warmupEffort(exercise) {
+  const match=exerciseMetadataNotes(exercise).match(/\[RIR aprox: ([0-5])\]/);
+  return match ? Number(match[1]) : null;
+}
 function muscleVolume(sessions, start, end) {
-  const totals = {};
+  const totals = {}, core = {}, possible = {};
+  const load = { warm:0, work:0, count:0, hard:0, unknown:0 };
   const performed = new Set();
   let uncertainEffort = 0;
   for (const session of sessions) {
-    if (!session.date || session.date < start || session.date > end || session.split === "Core") continue;
+    if (!session.date || session.date < start || session.date > end) continue;
     for (const exercise of session.exercises) {
-      const name = canonicalExerciseName(exercise.name);
-      const muscles = HYPERTROPHY_PLAN[name]?.[4] || HISTORICAL_MUSCLES[name];
-      const series = effectiveReps(exercise.reps).filter(rep => rep > 0).length;
-      if (!muscles || !series || exercise.status === "❎") continue;
-      const key = JSON.stringify([session.date, session.split, name]);
-      if (performed.has(key)) continue;
+      if(exercise.status==="❎")continue;
+      const circuit=session.split==="Core";
+      const name=circuit?exercise.name:canonicalExerciseName(exercise.name);
+      const key=JSON.stringify([session.date, session.split, name]);
+      if(performed.has(key))continue;
+      if(circuit){
+        const muscle=CORE_TARGETS.get(name), rounds=countCoreRounds(exercise);
+        if(!muscle||!rounds)continue;
+        performed.add(key);
+        core[muscle]=(core[muscle]||0)+rounds;
+        const entry=totals[muscle]??={direct:0,indirect:0};
+        entry.core=core[muscle];
+        continue;
+      }
+      const muscles=HYPERTROPHY_PLAN[name]?.[4]||HISTORICAL_MUSCLES[name];
+      const reps=effectiveReps(exercise.reps).filter(rep=>rep>0);
+      if(!muscles||!reps.length)continue;
       performed.add(key);
-      if (exerciseRir(exercise) === null) uncertainEffort += series;
-      for (const [muscle, contribution] of Object.entries(muscles)) {
-        const item = totals[muscle] ??= { direct: 0, indirect: 0 };
-        if (contribution === 1) item.direct += series;
-        else item.indirect += series * contribution;
+      if(exerciseRir(exercise)===null)uncertainEffort+=reps.length;
+      const warm=readWarmup(exercise), effort=warmupEffort(exercise);
+      const hard=warm && effort!==null && effort<=3;
+      if(warm){
+        load.count++;
+        load.warm+=toKg(warm.weight,warm.unit)*warm.reps;
+        if(effort===null)load.unknown++;
+        if(hard)load.hard++;
+      }
+      load.work+=(toKg(exercise.weight,exercise.unit)||0)*reps.reduce((a,b)=>a+b,0);
+      for(const [muscle, contribution] of Object.entries(muscles)){
+        const item=totals[muscle]??={direct:0,indirect:0};
+        if(contribution===1)item.direct+=reps.length;
+        else item.indirect+=reps.length*contribution;
+        if(hard)possible[muscle]=(possible[muscle]||0)+contribution;
       }
     }
   }
-  return { totals, uncertainEffort };
+  return {totals,uncertainEffort,core,possible,load};
+}
+function coreVolumeSummary(volume){
+  const items=Object.entries(volume.core);
+  if(!items.length)return '<p class="sub">Sin vueltas de Core registradas en este periodo.</p>';
+  return '<div class="coreCounts">'+items.map(([name,n])=>`<span>${name} <b>${n}${name==="Oblicuos"?" por lado":""}</b></span>`).join("")+'</div><p class="sub">Series de Core por objetivo principal. Ambas planchas frontales cuentan. Cada pareja izquierda y derecha suma una serie por lado. Los puentes complementan la pierna y se muestran aparte porque su esfuerzo no está medido.</p>';
+}
+function durationSummary(sessions){
+  const timed=[];
+  for(const s of sessions){
+    if(!["Superior","Inferior"].includes(s.split))continue;
+    const notes=[s.sessionNotes,...s.exercises.map(exerciseMetadataNotes)].join(" ");
+    const seconds=Number(notes.match(/\[Tiempo gym: (\d+) s\]/)?.[1]);
+    if(seconds>0)timed.push({split:s.split,seconds});
+  }
+  if(!timed.length)return "Inicia el cronómetro al llegar para medir el promedio de gimnasio.";
+  const avg=rows=>coreClockText(Math.round(averageOf(rows.map(r=>r.seconds))));
+  const split=["Superior","Inferior"].map(name=>{
+    const rows=timed.filter(r=>r.split===name);
+    return rows.length?name+" "+avg(rows)+" ("+rows.length+")":"";
+  }).filter(Boolean);
+  return "Media de gimnasio "+avg(timed)+" / 90:00 min · "+split.join(" · ")+". Solo sesiones cronometradas.";
 }
 
 function plannedMuscleVolume() {
@@ -4381,17 +4454,30 @@ function renderMuscleVolume(today = localToday()) {
   const previous = muscleVolume(workouts, trainingDateOffset(today, -13), trainingDateOffset(today, -7));
   const format = value => value.toLocaleString("es-MX");
   const total = row => (row?.direct || 0) + (row?.indirect || 0);
+  const {load,possible}=current;
+  const kg=value=>format(Math.round(value));
+  const percent=load.warm+load.work?Math.round(100*load.warm/(load.warm+load.work)):0;
+  const additions=Object.entries(possible).map(([name,n])=>name+" +"+format(n)).join(" · ");
   document.getElementById("muscleVolume").innerHTML = `
-    <p class="sub">Últimos 7 días frente a los 7 anteriores. Cada serie directa suma 1 y el trabajo secundario suma 0.5. La serie 0 y el circuito de core quedan fuera de este conteo.</p>
+    <p class="sub">${trainingWeekRange(trainingDateOffset(today,-6),today)} · Últimos 7 días. Gimnasio = directas + 0.5 por serie secundaria. Core registra series del circuito por separado.</p>
     <table class="muscle-volume-table" aria-label="Series por músculo en dos periodos de siete días">
-      <thead><tr><th scope="col">Músculo</th><th scope="col">Directas</th><th scope="col">Indirectas</th><th scope="col">Antes¹</th><th scope="col">Plan¹</th></tr></thead>
-      <tbody>${Object.entries(planned).map(([muscle, value]) => {
-        const item = current.totals[muscle];
-        return `<tr><th scope="row">${muscle}</th><td>${format(item?.direct || 0)}</td><td>${format(item?.indirect || 0)}</td>
-          <td>${format(total(previous.totals[muscle]))}</td><td>${format(value)}</td></tr>`;
+      <thead><tr><th scope="col">Músculo</th><th>Gym</th><th>Core</th><th>Antes¹</th><th>Plan¹</th></tr></thead>
+      <tbody>${[...new Set([...Object.keys(planned),...CORE_TARGETS.values()])].map(muscle=>{
+        const row=current.totals[muscle],gym=Object.hasOwn(planned,muscle);
+        return `<tr><th scope="row">${muscle}</th><td>${gym?format(total(row)):"—"}</td><td>${CORE_GROUPS.has(muscle)?row?.core||0:"—"}</td><td>${gym?format(total(previous.totals[muscle])):"—"}</td><td>${planned[muscle]??"—"}</td></tr>`;
       }).join("")}</tbody>
     </table>
-    <p class="sub">¹ Series equivalentes. El plan estima dos sesiones de Superior y dos de Inferior por semana.
+    <p class="sub">¹ Solo gimnasio. Antes corresponde a los 7 días previos. Plan supone dos sesiones de cada división. Oblicuos por lado.</p>
+    <details class="advanced"><summary>Series directas e indirectas</summary>
+      ${Object.keys(planned).map(name=>`<p class="sub">${name} · ${current.totals[name]?.direct||0} directas + ${current.totals[name]?.indirect||0} indirectas ponderadas</p>`).join("")}
+    </details>
+    <h3>Core por grupo muscular</h3>${coreVolumeSummary(current)}
+    <h3>Serie 0 · ${load.count} aproximaciones</h3>
+    <p class="sub">${kg(load.warm)} kg·rep de aproximación y ${kg(load.work)} de trabajo en ejercicios del plan. El ${percent}% de la carga acumulada corresponde a aproximaciones. Este porcentaje no mide crecimiento muscular.</p>
+    <p class="sub">${load.hard} con RIR 0–3 · ${load.unknown} sin RIR. Usamos 0–3 como referencia práctica de esfuerzo. No se suman automáticamente al gimnasio.</p>
+    ${additions?`<p class="refline">Si las aproximaciones exigentes se consideran trabajo adicional · ${additions}</p>`:""}
+    <p class="sub">${durationSummary(workouts.filter(s=>s.date>=trainingDateOffset(today,-6)&&s.date<=today))}</p>
+    <p class="sub">
       ${current.uncertainEffort ? `Hay ${current.uncertainEffort} series recientes con esfuerzo sin confirmar (sin RIR).` : ""}
       El volumen y el rendimiento orientan los ajustes. El tamaño muscular requiere mediciones adicionales.</p>
     <details class="advanced"><summary>Cuándo ajustar las series</summary>
@@ -4806,6 +4892,8 @@ function paintScore(compact){
   if(!steps.length)steps.push("Repite las condiciones de tu última sesión para ver cómo evoluciona tu rendimiento.");
   box.innerHTML=header+`<div class="scoregrid">${metric("Sesiones",m.recorded,p.model.recorded)}${metric("Series de fuerza",w.sets,p.sets)}${metric("Ejercicios con avance",w.wins.length,p.wins.length)}${metric("Core",w.core,p.core)}${metric("Peso medio",w.weight,p.weight," kg")}${metric("Cintura media",w.waist,p.waist," cm")}</div>
   <p class="sub">Cambios frente a la semana anterior completa, cuando hay datos. ${m.planned?m.completed+" de "+m.planned+" sesiones del plan cubiertas.":""}</p>
+  <p class="sub">${durationSummary(w.sessions)}</p>
+  ${w.core?`<h3>Core · series por músculo</h3>${coreVolumeSummary(muscleVolume(w.sessions,start,m.end))}`:""}
   <h3>Alimentación · ${w.days} días completos</h3><p>${w.days?Math.round(w.means.cal)+" kcal · "+showNum(w.means.prot)+" g proteína · "+showNum(w.means.carb)+" g carbohidratos · "+showNum(w.means.fat)+" g grasas por día":"Sin promedio. Los días parciales quedan fuera."}</p>
   <h3>Para la próxima semana</h3>${steps.map(t=>"<p>• "+escapeOption(t)+"</p>").join("")}
   <details><summary>Por ejercicio · ${w.rows.length}</summary><p class="sub">Última sesión de la semana frente a registros de hasta 8 semanas. Mismo RIR final, series, ajuste y unidad. Orden ±1 y descanso ±30 s cuando consta. Las marcas recientes requieren dos referencias a igual carga.</p>
@@ -4845,7 +4933,14 @@ function loadSessionTools(draft){
 }
 function tickGym(){
   clearInterval(gymTicker);
-  const update=()=>elBy("gymClock").textContent=gymStart?"Sesión · "+coreClockText(Math.max(0,Math.floor((Date.now()-gymStart)/1000))):"Iniciar sesión";
+  const update=()=>{
+    const seconds=gymStart?Math.max(0,Math.floor((Date.now()-gymStart)/1000)):0;
+    elBy("gymClock").textContent=gymStart?"Sesión · "+coreClockText(seconds):"Iniciar sesión";
+    const margin=5400-seconds;
+    elBy("gymBudget").textContent=!gymStart?"Objetivo de gimnasio · 90 min":margin>0
+      ?"Quedan "+coreClockText(margin)+" para 90 min"+(margin<=900?" · Prioriza lo pendiente sin recortar descansos.":"")
+      :"90 min alcanzados · "+coreClockText(-margin)+" extra. Guarda cuando termines.";
+  };
   update();elBy("gymClock").disabled=!!gymStart||elBy("gDate").value!==localToday();
   if(gymStart)gymTicker=setInterval(update,1000);
 }
@@ -5009,7 +5104,7 @@ function volumeInsight(){
   const box=elBy("volumeInsight");if(!box)return;
   const today=localToday(),start=trainingDateOffset(today,-6);
   const w=weekReport(start,today),totals=muscleVolume(workouts,start,today).totals;
-  box.innerHTML=showMuscles(totals,plannedMuscleVolume())+Object.entries(plannedMuscleVolume()).map(([muscle,plan])=>{
+  box.innerHTML=showMuscles(totals,plannedMuscleVolume())+coreVolumeSummary(muscleVolume(workouts,start,today))+Object.entries(plannedMuscleVolume()).map(([muscle,plan])=>{
     const volume=(totals[muscle]?.direct||0)+(totals[muscle]?.indirect||0);
     const list=w.rows.filter(r=>HYPERTROPHY_PLAN[r.name]?.[4]?.[muscle]===1);
     const wins=list.filter(r=>r.kind==="up").length, alerts=list.filter(r=>["err","keep"].includes(r.kind)).length;

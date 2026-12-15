@@ -28,3 +28,25 @@ const session=app.coreWorkout('2026-12-11',[round,round,round],'1:30 min','',{se
 for(const [metric,expected] of Object.entries({total:540,round0:130,'0reps':15,'0s':75,'3s':78,'5reps':48}))
   assert.equal(app.coreSeries(session,metric),expected,metric);
 console.log('OK: orden, pausas, RIR, marcas, ingesta parcial y unidades de core.');
+
+const volumeAt = (...sessions)=>app.muscleVolume(sessions,'2026-12-08','2026-12-14');
+const coreTotals=volumeAt(session,session);
+assert.equal(coreTotals.totals['Abdomen frontal'].core,6);
+assert.equal(coreTotals.core.Oblicuos,3);
+assert.equal(coreTotals.core['Extensores de columna'],3);
+assert.equal(coreTotals.totals.Glúteos.direct,0);
+assert.equal(coreTotals.totals.Glúteos.core,3);
+assert.equal(coreTotals.totals.Isquiotibiales.core,3);
+assert.equal(app.countCoreRounds({name:'Plancha inclinada',reps:'10 s izq. / 8 s der., 12 s izq. / 0 s der.'}),1);
+assert.equal(app.countCoreRounds({name:'Superman a mano cambiada',reps:'3 × 5 s, 3 × 7 s, 3 × 7 s'}),3);
+assert.equal(app.countCoreRounds({name:'Puente de glúteos',reps:'30 s, 35 s, 10 reps'}),3);
+const gym=(rir='')=>({date:'2026-12-12',split:'Superior',sessionNotes:'[Tiempo gym: 3679 s]',exercises:[{...current,notes:current.notes+' | [Serie 0: 25 kg x 7]'+rir}]});
+const hard=volumeAt(gym(' | [RIR aprox: 0]'),session);
+assert.equal(hard.load.warm,175);
+assert.equal(hard.load.work,810);
+assert.equal(hard.possible.Pectoral,1);
+assert.equal(hard.possible.Tríceps,.5);
+assert.equal(hard.totals.Pectoral.direct,3);
+assert.equal(volumeAt(gym()).load.unknown,1);
+assert.equal(volumeAt(gym(' | [RIR aprox: 4]')).load.hard,0);
+assert.match(app.durationSummary([gym(),session,{...gym(),split:'Inferior',sessionNotes:'[Tiempo gym: 4507 s]'}]),/68:13/);
